@@ -1,5 +1,5 @@
 /* ================================================================
-   LYNGBYGAARD ERHVERVSKLUB — app.js v8.9.3
+   LYNGBYGAARD ERHVERVSKLUB — app.js v8.9.4
    Al konfiguration samlet øverst. Ret her – ingen andre steder.
 
    CHANGELOG v8.9:
@@ -315,14 +315,22 @@ function datoKort(iso) {
   return d.toLocaleDateString('da-DK', { day:'numeric', month:'short' });
 }
 
+/* Returnerer dansk lokal dato som YYYY-MM-DD (Europe/Copenhagen) */
+function idagDK() {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Copenhagen' }).format(new Date());
+}
+
+/* Antal kalenderdage til iso-dato beregnet i dansk tidszone.
+   0 = i dag, 1 = i morgen, negative = overskredet. */
 function dageHidtil(iso) {
-  const nu = new Date();
-  const maal = new Date(iso + 'T12:00:00');
-  return Math.ceil((maal - nu) / 86400000);
+  const idag = idagDK();
+  const dStart = new Date(idag + 'T12:00:00');
+  const dMaal  = new Date(iso  + 'T12:00:00');
+  return Math.round((dMaal - dStart) / 86400000);
 }
 
 function naestArr() {
-  const idag = new Date().toISOString().slice(0,10);
+  const idag = idagDK();
   const arr = hentAktiveArr();
   return arr.find(a => a.dato >= idag && a.status !== 'aflyst') || null;
 }
@@ -431,16 +439,24 @@ function opdaterInfoBjaelke() {
   const arr = naestArr();
   if (!arr) { el.style.display = 'none'; return; }
   const dage = dageHidtil(arr.dato);
-  const dageTekst = dage === 0 ? 'I DAG' : dage === 1 ? 'OM 1 DAG' : `OM ${dage} DAGE`;
+  const dageTekst = dage === 0 ? 'I DAG' : dage === 1 ? 'I MORGEN' : `OM ${dage} DAGE`;
   el.style.display = 'flex';
+  // Rullende marquee: tekst gentages 2× for uafbrudt loop
+  const ibTekst = `
+    <span class="ib-label">NÆSTE ARRANGEMENT</span>
+    <span class="ib-sep">·</span>
+    <span class="ib-titel">${esc(arr.titel)}</span>
+    <span class="ib-sep">·</span>
+    <span class="ib-dato">${datoKort(arr.dato)}</span>
+    <span class="ib-sep">·</span>`;
   el.innerHTML = `
-    <div class="ib-inner" onclick="navTil('kalender',{id:'${esc(arr.id)}'})">
-      <span class="ib-label">NÆSTE ARRANGEMENT</span>
-      <span class="ib-sep">·</span>
-      <span class="ib-titel">${esc(arr.titel)}</span>
-      <span class="ib-sep">·</span>
-      <span class="ib-dato">${datoKort(arr.dato)}</span>
+    <div class="ib-badge-wrap" onclick="navTil('kalender',{id:'${esc(arr.id)}'})">
       <span class="ib-badge">${dageTekst}</span>
+    </div>
+    <div class="ib-rulle-mask" onclick="navTil('kalender',{id:'${esc(arr.id)}'})">
+      <div class="ib-inner">
+        ${ibTekst}${ibTekst}
+      </div>
     </div>`;
 }
 
@@ -450,15 +466,15 @@ function opdaterInfoBjaelke() {
 function pgForside(params = {}) {
   const naest = naestArr();
   const arr = hentAktiveArr();
-  const idag = new Date().toISOString().slice(0,10);
+  const idag = idagDK();
   const kommende = arr.filter(a => a.dato >= idag).slice(0,4);
 
-  /* Ken Burns hero — 4 billeder, 5 sekunders overgang */
-  const heroBilleder = [
-    CONFIG.billeder.hero,
-    CONFIG.billeder.arr,
-    CONFIG.billeder.ek,
-    CONFIG.billeder.klubhus
+  /* Ken Burns hero — 4 autentiske billeder med varierende overskrifter */
+  const heroSlides = [
+    { src: './images/ek-klubhus.jpg',          titel: 'MERE END GOLF',       tagline: 'Stærke relationer. Nye muligheder. Fælles oplevelser.' },
+    { src: './images/golfer-1-address.png',    titel: 'LYNGBYGAARD GOLF',    tagline: 'En af Danmarks smukkeste golfbaner — din scene for succes.' },
+    { src: './images/ek-arrangement.jpg',      titel: 'STÆRKE RELATIONER',   tagline: 'Erhvervsnetværk på højeste niveau med 100+ virksomheder.' },
+    { src: './images/golfer-4-finish.png',     titel: 'OPLEVELSER SAMMEN',   tagline: 'Golfrejser, turnering og selskabelige arrangementer.' }
   ];
 
   return `
@@ -467,8 +483,8 @@ function pgForside(params = {}) {
   <!-- ══ HERO (Ken Burns 4-foto slideshow) ══ -->
   <div class="hero-wrap" id="hero-wrap">
     <div class="hero-slides" id="hero-slides">
-      ${heroBilleder.map((src, i) => `
-      <div class="hero-slide ${i===0?'aktiv':''}" style="background-image:url('${src}')" aria-hidden="${i!==0}"></div>`).join('')}
+      ${heroSlides.map((s, i) => `
+      <div class="hero-slide ${i===0?'aktiv':''}" style="background-image:url('${s.src}')" aria-hidden="${i!==0}"></div>`).join('')}
     </div>
     <div class="hero-gradient"></div>
     <div class="hero-content">
@@ -476,15 +492,15 @@ function pgForside(params = {}) {
         <img src="${CONFIG.billeder.logo}" alt="Lyngbygaard Golf logo" class="hero-logo" onerror="this.style.display='none'">
       </div>
       <p class="hero-eyebrow">LYNGBYGAARD GOLF · ERHVERVSKLUBBEN</p>
-      <h1 class="hero-titel-serif">MERE END GOLF</h1>
-      <p class="hero-tagline">Stærke relationer. Nye muligheder. Fælles oplevelser.</p>
+      <h1 class="hero-titel-serif" id="hero-titel">${heroSlides[0].titel}</h1>
+      <p class="hero-tagline" id="hero-tagline">${heroSlides[0].tagline}</p>
       <div class="hero-cta-gruppe">
         <button class="hero-cta-p" onclick="navTil('kalender')">Arrangementer 2027</button>
         <button class="hero-cta-s" onclick="navTil('om')">Bliv en del af netværket</button>
       </div>
     </div>
     <div class="hero-prikker" id="hero-prikker">
-      ${heroBilleder.map((_,i) => `<button class="hero-prik ${i===0?'aktiv':''}" onclick="heroSkift(${i})" aria-label="Billede ${i+1}"></button>`).join('')}
+      ${heroSlides.map((_,i) => `<button class="hero-prik ${i===0?'aktiv':''}" onclick="heroSkift(${i})" aria-label="Billede ${i+1}"></button>`).join('')}
     </div>
   </div>
 
@@ -598,7 +614,7 @@ function pgForside(params = {}) {
       </div>
       <div class="footer-credit-blok">
         <span>Udviklet af <a href="https://nordic-operations.dk" target="_blank" rel="noopener">Nordic Operations</a></span>
-        <span class="footer-ver">v8.9.2</span>
+        <span class="footer-ver">v8.9.4</span>
       </div>
     </div>
   </footer>
@@ -608,6 +624,13 @@ function pgForside(params = {}) {
 /* Ken Burns slideshow-controller */
 let _heroTimer = null;
 let _heroAktiv = 0;
+
+const _heroTekster = [
+  { titel: 'MERE END GOLF',       tagline: 'Stærke relationer. Nye muligheder. Fælles oplevelser.' },
+  { titel: 'LYNGBYGAARD GOLF',    tagline: 'En af Danmarks smukkeste golfbaner — din scene for succes.' },
+  { titel: 'STÆRKE RELATIONER',   tagline: 'Erhvervsnetværk på højeste niveau med 100+ virksomheder.' },
+  { titel: 'OPLEVELSER SAMMEN',   tagline: 'Golfrejser, turnering og selskabelige arrangementer.' }
+];
 
 function heroInit() {
   if (_heroTimer) clearInterval(_heroTimer);
@@ -624,6 +647,19 @@ function heroSkift(idx) {
   document.querySelectorAll('.hero-prik').forEach((el, i) => {
     el.classList.toggle('aktiv', i === idx);
   });
+  // Opdater overskrift og tagline med fade
+  const tEl = document.getElementById('hero-titel');
+  const gEl = document.getElementById('hero-tagline');
+  if (tEl && gEl && _heroTekster[idx]) {
+    tEl.style.opacity = '0';
+    gEl.style.opacity = '0';
+    setTimeout(() => {
+      tEl.textContent = _heroTekster[idx].titel;
+      gEl.textContent = _heroTekster[idx].tagline;
+      tEl.style.opacity = '1';
+      gEl.style.opacity = '1';
+    }, 300);
+  }
 }
 
 
@@ -1973,6 +2009,47 @@ function init() {
   // Start på forside
   navTil('forside');
   opdaterInfoBjaelke();
+
+  // Opdater nedtælling ved tilbagevenden fra baggrund
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      opdaterInfoBjaelke();
+      // Opdater forside-nedtælling hvis aktiv
+      if (typeof aktivSide !== 'undefined' && aktivSide === 'forside') {
+        navTil('forside');
+      }
+    }
+  });
+
+  // Planlæg automatisk midnat-opdatering (dansk tidszone)
+  planlaegMidnatOpdatering();
+}
+
+/* Beregner ms til næste dansk midnat og opdaterer bjælke + forside */
+function planlaegMidnatOpdatering() {
+  const nu = new Date();
+  // Find næste midnat i dansk tid
+  const iDagDK = idagDK();
+  const dKomArrParts = iDagDK.split('-').map(Number);
+  // Byg næste dags dato
+  const iMorgen = new Date(dKomArrParts[0], dKomArrParts[1] - 1, dKomArrParts[2] + 1);
+  // iMorgen er lokal midnat — men vi vil have DK midnat. Approksimer med offset.
+  // Brug sv-SE formatter til at finde næste dags start i DK-tid
+  const iMorgenStr = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Copenhagen' })
+    .format(new Date(nu.getTime() + 86400000));
+  // Beregn unix-tid for midnat DK ved at finde offset
+  const dkMidnat = new Date(iMorgenStr + 'T00:01:00');
+  // dkMidnat er i lokal tid — konverter til UTC vha. DK-offset
+  // Enklere: brug Date.parse med explicit tidszoneoffset
+  const msToMidnight = dkMidnat - nu;
+  const delay = msToMidnight > 60000 ? msToMidnight : 86400000; // min 1 min frem
+  setTimeout(() => {
+    opdaterInfoBjaelke();
+    if (typeof aktivSide !== 'undefined' && aktivSide === 'forside') {
+      navTil('forside');
+    }
+    planlaegMidnatOpdatering(); // Planlæg næste midnat
+  }, delay);
 }
 
 document.addEventListener('DOMContentLoaded', init);
