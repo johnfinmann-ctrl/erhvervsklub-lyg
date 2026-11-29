@@ -1,0 +1,19 @@
+# Cloudflare Worker konfiguration — LYG Erhvervsklub Push Worker v8.6
+# Deploy: wrangler deploy
+# Kræver: wrangler CLI installeret (npm install -g wrangler)
+#
+# Secrets sættes med:
+#   wrangler secret put VAPID_PRIVATE_KEY_JWK
+#   wrangler secret put VAPID_PUBLIC_KEY
+#   wrangler secret put VAPID_SUBJECT
+#   wrangler secret put GAS_SHARED_SECRET
+
+name = "lyg-push-worker"
+main = "push-worker.js"
+compatibility_date = "2024-01-01"
+
+[observability]
+enabled = true
+
+# Worker kører i Cloudflare Edge (gratis plan)
+# Grænser: 100.000 req/dag, 10ms CPU/req, 128MB hukommelse
