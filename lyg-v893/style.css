@@ -1,5 +1,5 @@
 /* ================================================================
-   LYNGBYGAARD ERHVERVSKLUB — style.css v8.9.4
+   LYNGBYGAARD ERHVERVSKLUB — style.css v8.9.5
    Professional Design Update
    Farve-tokens: mørkegrøn · guld · creme
    Kontrast: WCAG AA overholdt på alle tekstelementer
@@ -411,12 +411,20 @@ textarea.input-felt { resize: vertical; }
   inset: 0;
   background-size: cover;
   background-position: center;
+  background-color: var(--p); /* fallback + golfer-slides baggrund */
   opacity: 0;
   animation: kenBurns 20s ease-in-out infinite alternate;
   transition: opacity 1.2s ease;
 }
 .hero-slide.aktiv {
   opacity: 1;
+}
+/* Golfer cut-out billeder (hvid/sort transparent baggrund) vises på mørkegrøn flade */
+.hero-slide--golfer {
+  background-color: var(--p2);
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center right;
 }
 /* Hvert slide har individuel Ken Burns-retning */
 .hero-slide:nth-child(1) { animation-name: kenBurns1; }
@@ -1123,13 +1131,15 @@ textarea.input-felt { resize: vertical; }
   /* Kalender: 2 kolonner */
   .ak-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 
-  /* Forside: PC-grid begynder */
+  /* Forside: PC-grid begynder (iPad stående) */
   .forside-pc-grid {
-    flex-direction: row;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: minmax(0, 54fr) minmax(0, 46fr);
     gap: 1.25rem;
+    align-items: start;
   }
-  .naest-arr-kolonne { flex: 0 0 54%; }
+  .naest-arr-kolonne { min-width: 0; }
+  .kommende-kolonne  { min-width: 0; }
   .kommende-kolonne { flex: 1; }
 
   /* Footer vandret */
@@ -1182,7 +1192,7 @@ textarea.input-felt { resize: vertical; }
   /* ── Forside: næste arr + kommende side om side ── */
   .forside-pc-grid {
     display: grid;
-    grid-template-columns: 3fr 2fr;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     gap: 2rem;
     align-items: start;
     margin-top: 2rem;

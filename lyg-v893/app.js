@@ -1,5 +1,5 @@
 /* ================================================================
-   LYNGBYGAARD ERHVERVSKLUB — app.js v8.9.4
+   LYNGBYGAARD ERHVERVSKLUB — app.js v8.9.5
    Al konfiguration samlet øverst. Ret her – ingen andre steder.
 
    CHANGELOG v8.9:
@@ -469,12 +469,15 @@ function pgForside(params = {}) {
   const idag = idagDK();
   const kommende = arr.filter(a => a.dato >= idag).slice(0,4);
 
-  /* Ken Burns hero — 4 autentiske billeder med varierende overskrifter */
+  /* Ken Burns hero — 4 autentiske Lyngbygaard-billeder, varierende overskrifter
+     Visuelt verificeret: ek-klubhus.jpg=panorama, golfer-2-backswing.png=hvid bg,
+     klubhus-hero.jpg=terasse, golfer-4-finish.png=hvid bg.
+     Golfer-slides (hvid bg) vises med mørkegrøn CSS-baggrund via hero-slide--golfer klassen. */
   const heroSlides = [
-    { src: './images/ek-klubhus.jpg',          titel: 'MERE END GOLF',       tagline: 'Stærke relationer. Nye muligheder. Fælles oplevelser.' },
-    { src: './images/golfer-1-address.png',    titel: 'LYNGBYGAARD GOLF',    tagline: 'En af Danmarks smukkeste golfbaner — din scene for succes.' },
-    { src: './images/ek-arrangement.jpg',      titel: 'STÆRKE RELATIONER',   tagline: 'Erhvervsnetværk på højeste niveau med 100+ virksomheder.' },
-    { src: './images/golfer-4-finish.png',     titel: 'OPLEVELSER SAMMEN',   tagline: 'Golfrejser, turnering og selskabelige arrangementer.' }
+    { src: './images/ek-klubhus.jpg',          titel: 'MERE END GOLF',       tagline: 'Stærke relationer. Nye muligheder. Fælles oplevelser.',      golfer: false },
+    { src: './images/golfer-2-backswing.png',  titel: 'LYNGBYGAARD GOLF',    tagline: 'En af Danmarks smukkeste golfbaner — din scene for succes.', golfer: true  },
+    { src: './images/klubhus-hero.jpg',        titel: 'STÆRKE RELATIONER',   tagline: 'Erhvervsnetværk og selskabelige arrangementer året rundt.',   golfer: false },
+    { src: './images/golfer-4-finish.png',     titel: 'OPLEVELSER SAMMEN',   tagline: 'Golfrejser, turnering og fællesskab på og uden for banen.',   golfer: true  }
   ];
 
   return `
@@ -484,7 +487,7 @@ function pgForside(params = {}) {
   <div class="hero-wrap" id="hero-wrap">
     <div class="hero-slides" id="hero-slides">
       ${heroSlides.map((s, i) => `
-      <div class="hero-slide ${i===0?'aktiv':''}" style="background-image:url('${s.src}')" aria-hidden="${i!==0}"></div>`).join('')}
+      <div class="hero-slide ${i===0?'aktiv':''}${s.golfer?' hero-slide--golfer':''}" style="background-image:url('${s.src}')" aria-hidden="${i!==0}"></div>`).join('')}
     </div>
     <div class="hero-gradient"></div>
     <div class="hero-content">
@@ -614,7 +617,7 @@ function pgForside(params = {}) {
       </div>
       <div class="footer-credit-blok">
         <span>Udviklet af <a href="https://nordic-operations.dk" target="_blank" rel="noopener">Nordic Operations</a></span>
-        <span class="footer-ver">v8.9.4</span>
+        <span class="footer-ver">v8.9.5</span>
       </div>
     </div>
   </footer>
@@ -628,8 +631,8 @@ let _heroAktiv = 0;
 const _heroTekster = [
   { titel: 'MERE END GOLF',       tagline: 'Stærke relationer. Nye muligheder. Fælles oplevelser.' },
   { titel: 'LYNGBYGAARD GOLF',    tagline: 'En af Danmarks smukkeste golfbaner — din scene for succes.' },
-  { titel: 'STÆRKE RELATIONER',   tagline: 'Erhvervsnetværk på højeste niveau med 100+ virksomheder.' },
-  { titel: 'OPLEVELSER SAMMEN',   tagline: 'Golfrejser, turnering og selskabelige arrangementer.' }
+  { titel: 'STÆRKE RELATIONER',   tagline: 'Erhvervsnetværk og selskabelige arrangementer året rundt.' },
+  { titel: 'OPLEVELSER SAMMEN',   tagline: 'Golfrejser, turnering og fællesskab på og uden for banen.' }
 ];
 
 function heroInit() {
@@ -679,13 +682,13 @@ function pgKalender(params = {}) {
   const arr = hentAktiveArr();
   const tilm = hentTilmeldinger();
   const email = brugerEmail();
-  const idag = new Date().toISOString().slice(0,10);
+  const idag = idagDK();
   const kommende = arr.filter(a => a.dato >= idag).sort((a,b) => a.dato.localeCompare(b.dato));
   const afholdte = arr.filter(a => a.dato < idag).sort((a,b) => b.dato.localeCompare(a.dato));
 
   return `
 <div class="side-kalender">
-  <div class="ph-hero" style="background-image:url('./images/ek-arrangement.jpg')">
+  <div class="ph-hero" style="background-image:url('./images/ek-klubhus.jpg')">
     <div class="ph-overlay"></div>
     <div class="ph-tekst">
       <h1>Årskalender 2027</h1>
@@ -822,12 +825,12 @@ function hentTilmeldtStatus() {
    ================================================================ */
 function pgTilmelding(params = {}) {
   const arr = hentAktiveArr();
-  const idag = new Date().toISOString().slice(0,10);
+  const idag = idagDK();
   const aktive = arr.filter(a => a.dato >= idag && a.aaben !== false);
 
   return `
 <div class="side-tilmelding">
-  <div class="ph-hero" style="background-image:url('./images/ek-arrangement.jpg')">
+  <div class="ph-hero" style="background-image:url('./images/klubhus-hero.jpg')">
     <div class="ph-overlay"></div>
     <div class="ph-tekst">
       <h1>Tilmeld dig</h1>
@@ -1352,7 +1355,7 @@ function pgNyheder(params = {}) {
   const nyheder = DB.get('ek_nyheder') || [];
   return `
 <div class="side-nyheder">
-  <div class="ph-hero" style="background-image:url('./images/ek-klubhus.jpg')">
+  <div class="ph-hero" style="background-image:url('./images/klubhus-hero.jpg')">
     <div class="ph-overlay"></div>
     <div class="ph-tekst">
       <h1>Nyheder</h1>
@@ -1378,7 +1381,7 @@ function pgNyheder(params = {}) {
 function pgKontakt(params = {}) {
   return `
 <div class="side-kontakt">
-  <div class="ph-hero" style="background-image:url('./images/klubhus.png')">
+  <div class="ph-hero" style="background-image:url('./images/ek-klubhus.jpg')">
     <div class="ph-overlay"></div>
     <div class="ph-tekst">
       <h1>Kontakt</h1>
