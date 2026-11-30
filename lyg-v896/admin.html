@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Admin — LYG Erhvervsklub</title>
+  <style>
+    :root {
+      --p:#0d2b1a; --p2:#163d25; --g:#b8973a; --g2:#d4b05a;
+      --cr:#f5f0e6; --txt:#1a2e1f; --txt2:#3d5245; --muted:#647a6b;
+      --ok:#1a7340; --err:#c0392b;
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+    body{
+      font-family:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',system-ui,sans-serif;
+      font-size:16px;line-height:1.6;color:var(--txt);
+      background:#f7f4ee;min-height:100dvh;
+    }
+    .hd{
+      background:var(--p);border-bottom:2px solid var(--g);
+      padding:1rem 1.5rem;display:flex;align-items:center;gap:1rem;
+    }
+    .hd img{width:40px;height:40px;border-radius:50%;border:2px solid var(--g);}
+    .hd h1{color:var(--g);font-size:1.1rem;font-weight:800;letter-spacing:.04em;}
+    .hd span{color:rgba(245,240,230,.6);font-size:.8rem;}
+
+    .wrap{max-width:520px;margin:0 auto;padding:2rem 1rem;}
+
+    .login-kort{
+      background:#fff;border-radius:1rem;padding:2rem;
+      box-shadow:0 4px 24px rgba(13,43,26,.12);
+      border-top:4px solid var(--g);
+    }
+    .login-kort h2{font-size:1.2rem;font-weight:800;color:var(--p);margin-bottom:.5rem;}
+    .login-kort p{font-size:.9rem;color:var(--txt2);margin-bottom:1.5rem;}
+
+    #g-login-wrap{display:flex;justify-content:center;}
+
+    .info-boks{
+      background:var(--cr);border-radius:.75rem;padding:1rem;margin-top:1rem;
+      font-size:.82rem;color:var(--txt2);border:1px solid #d8d0c0;
+    }
+    .info-boks strong{color:var(--p);display:block;margin-bottom:.3rem;}
+
+    .status{
+      margin-top:1rem;padding:.7rem 1rem;border-radius:.5rem;
+      font-size:.88rem;font-weight:600;display:none;
+    }
+    .status.ok{background:#e8f5ed;color:var(--ok);border:1px solid #a3d9b4;}
+    .status.fejl{background:#fdecea;color:var(--err);border:1px solid #f5c0bb;}
+    .status.info{background:#fff8e1;color:#c17a00;border:1px solid #f5e09a;}
+
+    .log-ud-sek{
+      background:#fff;border-radius:1rem;padding:1.5rem;margin-top:1.5rem;
+      box-shadow:0 2px 12px rgba(13,43,26,.08);display:none;
+    }
+    .log-ud-sek h3{font-size:1rem;font-weight:800;color:var(--p);margin-bottom:.5rem;}
+    .log-ud-sek p{font-size:.88rem;color:var(--txt2);margin-bottom:1rem;}
+
+    .knap-p{
+      display:inline-flex;align-items:center;justify-content:center;
+      background:var(--g);color:var(--p);font-weight:800;font-size:.9rem;
+      padding:.7rem 1.5rem;border-radius:.5rem;border:none;cursor:pointer;
+      text-decoration:none;
+    }
+    .knap-p:hover{background:var(--g2);}
+    .knap-sek{
+      display:inline-flex;align-items:center;justify-content:center;
+      background:transparent;color:var(--p);font-weight:700;font-size:.88rem;
+      padding:.65rem 1.4rem;border-radius:.5rem;border:1.5px solid var(--p);cursor:pointer;
+    }
+    .knap-sek:hover{background:rgba(13,43,26,.06);}
+    .mt1{margin-top:.75rem;}
+    .gap{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:1rem;}
+  </style>
+</head>
+<body>
+
+<header class="hd">
+  <img src="./images/lyg-logo-transparent.png" alt="LYG" onerror="this.style.display='none'">
+  <div>
+    <h1>Administration</h1>
+    <span>LYG Erhvervsklub v8.9</span>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="login-kort" id="login-sek">
+    <h2>Admin-login</h2>
+    <p>Log ind med din Google-konto. Kun autoriserede administratorer har adgang til backend-funktioner.</p>
+    <div id="g-login-wrap">
+      <!-- Google Identity Services Sign-In knap -->
+      <div id="g_id_onload"
+           data-client_id="INDSÆT_GOOGLE_OAUTH_CLIENT_ID"
+           data-callback="onGoogleLogin"
+           data-auto_prompt="false">
+      </div>
+      <div class="g_id_signin"
+           data-type="standard"
+           data-theme="filled_blue"
+           data-text="signin_with"
+           data-shape="rectangular"
+           data-logo_alignment="left"
+           data-width="280">
+      </div>
+    </div>
+    <div id="login-status" class="status"></div>
+    <div class="info-boks">
+      <strong>ℹ️ Information</strong>
+      Kun e-mail-adresser registreret i Script Properties (ADMIN_EMAILS) har adgang.
+      Kontakt Lyngbygaard Golf for at få tilføjet din konto.
+    </div>
+  </div>
+
+  <div class="log-ud-sek" id="logget-ind-sek">
+    <h3 id="admin-navn">Admin</h3>
+    <p id="admin-email-vis" style="font-size:.82rem;color:var(--muted)"></p>
+    <p>Du er logget ind som administrator. Vend tilbage til appen for at administrere arrangementer og kommunikation.</p>
+    <div class="gap">
+      <a href="./index.html" class="knap-p">Gå til appen →</a>
+      <button class="knap-sek" onclick="logUd()">Log ud</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- Google Identity Services -->
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+/* ================================================================
+   Admin-login via Google Identity Services
+   - Modtager credential (JWT) fra Google
+   - Sender til Apps Script til servervalidering
+   - Gemmer token i localStorage (bruges af app.js adminFetch)
+   ================================================================ */
+
+const SCRIPT_URL    = 'INDSÆT_APPS_SCRIPT_WEB_APP_URL';
+const REQUEST_TOKEN = 'INDSÆT_REQUEST_TOKEN';
+
+function visStatus(tekst, type) {
+  const el = document.getElementById('login-status');
+  el.textContent = tekst;
+  el.className = 'status ' + type;
+  el.style.display = 'block';
+}
+
+async function onGoogleLogin(response) {
+  if (!response?.credential) {
+    visStatus('Login mislykkedes. Prøv igen.', 'fejl');
+    return;
+  }
+  visStatus('Verificerer adgang…', 'info');
+
+  try {
+    if (SCRIPT_URL.startsWith('INDSÆT')) {
+      throw new Error('Apps Script URL er ikke konfigureret. Ret SCRIPT_URL i admin.html.');
+    }
+
+    // Send credential til Apps Script til servervalidering
+    const r = await fetch(SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'adminLogin',
+        googleCredential: response.credential,
+        token: REQUEST_TOKEN
+      })
+    });
+    if (!r.ok) throw new Error('Serverfejl: ' + r.status);
+    const data = await r.json();
+
+    if (!data.ok) throw new Error(data.fejl || 'Adgang nægtet');
+
+    // Gem admin-token (returneres fra server)
+    localStorage.setItem('ek_admin_token', data.adminToken);
+    localStorage.setItem('ek_admin_email', data.email);
+    localStorage.setItem('ek_admin_navn', data.navn || data.email);
+
+    visStatus('✓ Logget ind som ' + data.email, 'ok');
+
+    // Opdater UI
+    document.getElementById('login-sek').style.display = 'none';
+    const loggetIndSek = document.getElementById('logget-ind-sek');
+    loggetIndSek.style.display = 'block';
+    document.getElementById('admin-navn').textContent = data.navn || 'Administrator';
+    document.getElementById('admin-email-vis').textContent = data.email;
+
+    // Redirect til app efter 1.5 sek
+    setTimeout(() => { window.location.href = './index.html'; }, 1500);
+
+  } catch(e) {
+    visStatus('Fejl: ' + e.message, 'fejl');
+    console.error('[Admin login]', e);
+  }
+}
+
+function logUd() {
+  localStorage.removeItem('ek_admin_token');
+  localStorage.removeItem('ek_admin_email');
+  localStorage.removeItem('ek_admin_navn');
+  document.getElementById('login-sek').style.display = 'block';
+  document.getElementById('logget-ind-sek').style.display = 'none';
+  visStatus('Logget ud.', 'info');
+  // Revoke Google session
+  if (window.google?.accounts?.id) {
+    google.accounts.id.disableAutoSelect();
+  }
+}
+
+// Check om allerede logget ind
+window.addEventListener('load', () => {
+  const token = localStorage.getItem('ek_admin_token');
+  const email = localStorage.getItem('ek_admin_email');
+  const navn  = localStorage.getItem('ek_admin_navn');
+  if (token && email) {
+    document.getElementById('login-sek').style.display = 'none';
+    const sek = document.getElementById('logget-ind-sek');
+    sek.style.display = 'block';
+    document.getElementById('admin-navn').textContent = navn || 'Administrator';
+    document.getElementById('admin-email-vis').textContent = email;
+  }
+});
+</script>
+
+</body>
+</html>
