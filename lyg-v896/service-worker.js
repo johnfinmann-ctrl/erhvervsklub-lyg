@@ -11,19 +11,21 @@
    · Offline fallback → cached index.html
    ================================================================ */
 
-const CACHE_VERSION = 'lyg-erhverv-v8.9.6';
+const CACHE_VERSION = 'lyg-erhverv-v8.9.7';
 const BASE          = self.registration.scope;
 
 const PRECACHE_URLS = [
   BASE + 'index.html',
-  BASE + 'style.css?v=8.9.5',
-  BASE + 'app.js?v=8.9.5',
-  BASE + 'manifest.json?v=8.9.5',
+  BASE + 'style.css?v=8.9.7',
+  BASE + 'app.js?v=8.9.7',
+  BASE + 'manifest.json?v=8.9.7',
   BASE + 'icons/icon-192.png',
   BASE + 'icons/icon-512.png',
   BASE + 'images/lyg-logo-transparent.png',
   BASE + 'images/ek-klubhus.jpg',
-  BASE + 'images/klubhus-hero.jpg',
+  BASE + 'images/lyg-bane-spillere-bunker.jpg',
+  BASE + 'images/lyg-golfer-udsving.jpg',
+  BASE + 'images/lyg-brasserie-interioe.jpg',
 ];
 
 /* Cache-first: statiske assets */

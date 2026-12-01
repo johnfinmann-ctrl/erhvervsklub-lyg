@@ -469,15 +469,17 @@ function pgForside(params = {}) {
   const idag = idagDK();
   const kommende = arr.filter(a => a.dato >= idag).slice(0,4);
 
-  /* Ken Burns hero — 4 autentiske Lyngbygaard-billeder, varierende overskrifter
-     Visuelt verificeret: ek-klubhus.jpg=panorama, golfer-2-backswing.png=hvid bg,
-     klubhus-hero.jpg=terasse, golfer-4-finish.png=hvid bg.
-     Golfer-slides (hvid bg) vises med mørkegrøn CSS-baggrund via hero-slide--golfer klassen. */
+  /* Ken Burns hero — 4 autentiske Lyngbygaard-fotografier
+     Visuelt verificeret dec 2026:
+     lyg-bane-soe-bunker.jpg    = golfbane, sø og bunkers, skovbaggrund
+     lyg-bane-spillere-bunker.jpg = golfspillere på bane med bunkers
+     lyg-golfer-udsving.jpg     = golfer slår ud, dansk landskab
+     lyg-brasserie-interioe.jpg = Brasserie interiør med kuglelamper */
   const heroSlides = [
-    { src: './images/ek-klubhus.jpg',          titel: 'MERE END GOLF',       tagline: 'Stærke relationer. Nye muligheder. Fælles oplevelser.',      golfer: false },
-    { src: './images/golfer-2-backswing.png',  titel: 'LYNGBYGAARD GOLF',    tagline: 'En af Danmarks smukkeste golfbaner — din scene for succes.', golfer: true  },
-    { src: './images/klubhus-hero.jpg',        titel: 'STÆRKE RELATIONER',   tagline: 'Erhvervsnetværk og selskabelige arrangementer året rundt.',   golfer: false },
-    { src: './images/golfer-4-finish.png',     titel: 'OPLEVELSER SAMMEN',   tagline: 'Golfrejser, turnering og fællesskab på og uden for banen.',   golfer: true  }
+    { src: './images/ek-klubhus.jpg',               titel: 'MERE END GOLF',       tagline: 'Stærke relationer. Nye muligheder. Fælles oplevelser.',      golfer: false },
+    { src: './images/lyg-bane-spillere-bunker.jpg', titel: 'LYNGBYGAARD GOLF',    tagline: 'En af Danmarks smukkeste golfbaner — din scene for succes.', golfer: false },
+    { src: './images/lyg-golfer-udsving.jpg',       titel: 'STÆRKE RELATIONER',   tagline: 'Erhvervsnetværk og selskabelige arrangementer året rundt.',   golfer: false },
+    { src: './images/lyg-brasserie-interioe.jpg',   titel: 'OPLEVELSER SAMMEN',   tagline: 'Golfrejser, turnering og fællesskab på og uden for banen.',   golfer: false }
   ];
 
   return `
