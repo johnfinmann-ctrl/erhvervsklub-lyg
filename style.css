@@ -387,23 +387,31 @@ textarea.input-felt { resize: vertical; }
   position: absolute;
   inset: 0;
   background-size: cover;
-  background-position: center;
+  background-position: center center;
   opacity: 0;
-  animation: kenBurns 20s ease-in-out infinite alternate;
+  animation: kenBurns1 16s ease-in-out infinite alternate;
   transition: opacity 1.2s ease;
 }
 .hero-slide.aktiv {
   opacity: 1;
 }
-/* Hvert slide har individuel Ken Burns-retning */
+/* Slide 4 (portræt): top-justeret så ansigt ikke beskæres */
+.hero-slide:nth-child(4) {
+  background-position: center 15%;
+}
+/* Hvert slide har individuel Ken Burns-retning — 16s = 4s × 4 billeder */
 .hero-slide:nth-child(1) { animation-name: kenBurns1; }
 .hero-slide:nth-child(2) { animation-name: kenBurns2; }
 .hero-slide:nth-child(3) { animation-name: kenBurns3; }
 .hero-slide:nth-child(4) { animation-name: kenBurns4; }
-@keyframes kenBurns1 { from { transform: scale(1) translate(0,0); }    to { transform: scale(1.08) translate(-2%,-1%); } }
-@keyframes kenBurns2 { from { transform: scale(1.06) translate(1%,0); } to { transform: scale(1) translate(0,0); } }
-@keyframes kenBurns3 { from { transform: scale(1) translate(0,1%); }   to { transform: scale(1.07) translate(-1%,0); } }
-@keyframes kenBurns4 { from { transform: scale(1.05) translate(0,0); } to { transform: scale(1) translate(1%,-1%); } }
+@keyframes kenBurns1 { from { transform: scale(1)    translate(0,0);    } to { transform: scale(1.08) translate(-2%,-1%); } }
+@keyframes kenBurns2 { from { transform: scale(1.06) translate(1%,0);   } to { transform: scale(1)    translate(0,0);      } }
+@keyframes kenBurns3 { from { transform: scale(1)    translate(0,1%);   } to { transform: scale(1.07) translate(-1%,0);    } }
+@keyframes kenBurns4 { from { transform: scale(1.05) translate(0,-2%);  } to { transform: scale(1)    translate(1%,0);     } }
+/* Respekter brugerens reducerede bevægelses-indstilling */
+@media (prefers-reduced-motion: reduce) {
+  .hero-slide { animation: none; }
+}
 
 .hero-gradient {
   position: absolute;
@@ -1233,6 +1241,11 @@ textarea.input-felt { resize: vertical; }
   gap: .6rem;
   margin-right: 2rem;
   text-decoration: none;
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  cursor: pointer;
 }
 .top-nav-logo img { width: 36px; height: 36px; object-fit: contain; }
 .top-nav-logo span {
@@ -1595,3 +1608,126 @@ textarea.input-felt { resize: vertical; }
 }
 
 /* Info-bjælke: positionering defineret ved toppen af filen */
+
+/* ================================================================
+   ph-hero — kompakt billedbanner på undersider (v8.9.8)
+   ================================================================ */
+.ph-hero {
+  position: relative;
+  width: calc(100% + 2rem);
+  margin-left: -1rem;
+  margin-right: -1rem;
+  height: 140px;
+  background-size: cover;
+  background-position: center;
+  overflow: hidden;
+  border-radius: 0;
+  margin-bottom: 1.5rem;
+}
+.ph-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgba(13,43,26,.45) 0%, rgba(13,43,26,.7) 100%);
+}
+.ph-hero-indhold {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: .9rem 1.1rem;
+}
+.ph-hero-indhold h1 {
+  color: #fff;
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: -.01em;
+  margin: 0 0 .15rem;
+  line-height: 1.2;
+  text-shadow: 0 1px 4px rgba(0,0,0,.4);
+}
+.ph-hero-indhold p {
+  color: rgba(245,240,230,.85);
+  font-size: .78rem;
+  margin: 0;
+  line-height: 1.3;
+  text-shadow: 0 1px 3px rgba(0,0,0,.35);
+}
+
+@media (min-width: 768px) {
+  .ph-hero { height: 180px; }
+  .ph-hero-indhold h1 { font-size: 1.6rem; }
+  .ph-hero-indhold p { font-size: .86rem; }
+}
+@media (min-width: 1024px) {
+  .ph-hero {
+    width: calc(100% + 5rem);
+    margin-left: -2.5rem;
+    margin-right: -2.5rem;
+    height: 220px;
+  }
+  .ph-hero-indhold h1 { font-size: 2rem; }
+  .ph-hero-indhold p { font-size: .92rem; }
+  .ph-hero-indhold { padding: 1.25rem 2.5rem; }
+}
+
+/* ================================================================
+   PC layout forbedringer — logo, kalender, side-padding (v8.9.8)
+   ================================================================ */
+
+/* Logo uden hvid kasse i topmenuen */
+.top-nav-logo {
+  background: none !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  cursor: pointer;
+}
+.top-nav-logo img {
+  filter: drop-shadow(0 1px 3px rgba(0,0,0,.5));
+  height: 40px;
+  width: auto;
+}
+
+@media (min-width: 1024px) {
+  /* Side-padding på PC */
+  [class^="side-"] { padding: 0 2.5rem 2rem; }
+
+  /* Kalender: 2-kolonne grid på PC */
+  .ak-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1.25rem;
+  }
+
+  /* Fjern .side-hd sandfarvede baggrund — bruges ikke mere med ph-hero */
+  .side-hd { display: none; }
+}
+
+/* ================================================================
+   iPad overflow fix — ingen horisontal scroll (v8.9.8)
+   ================================================================ */
+@media (min-width: 768px) and (max-width: 1023px) {
+  [class^="side-"] {
+    padding: 0 1.25rem 2rem;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  .ak-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1rem;
+  }
+  .arr-kort { max-width: 100%; }
+  .ak-info h2.ak-titel {
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-break: break-word;
+  }
+}
+
+/* Generel overflow-beskyttelse */
+.app-indhold { overflow-x: hidden; max-width: 100%; }

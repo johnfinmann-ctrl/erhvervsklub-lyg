@@ -73,10 +73,10 @@ const CONFIG = {
   ],
 
   billeder: {
-    hero:    './images/klubhus-hero.jpg',
-    ek:      './images/ek-klubhus.jpg',
-    arr:     './images/ek-arrangement.jpg',
-    klubhus: './images/klubhus.png',
+    hero:    './images/kenburns-01-golfbane.jpg',
+    ek:      './images/kenburns-02-klubhus.jpg',
+    arr:     './images/kenburns-03-golfspiller.jpg',
+    klubhus: './images/kenburns-04-portraet.jpg',
     logo:    './images/lyg-logo-transparent.png'
   }
 };
@@ -441,12 +441,12 @@ function pgForside(params = {}) {
   const idag = new Date().toISOString().slice(0,10);
   const kommende = arr.filter(a => a.dato >= idag).slice(0,4);
 
-  /* Ken Burns hero — 4 billeder, 5 sekunders overgang */
+  /* Ken Burns hero — 4 billeder i rækkefølge 01→04, 4 sek. pr. slide */
   const heroBilleder = [
-    CONFIG.billeder.hero,
-    CONFIG.billeder.arr,
-    CONFIG.billeder.ek,
-    CONFIG.billeder.klubhus
+    CONFIG.billeder.hero,    /* 01 — golfbane */
+    CONFIG.billeder.ek,      /* 02 — klubhus  */
+    CONFIG.billeder.arr,     /* 03 — golfspiller */
+    CONFIG.billeder.klubhus  /* 04 — portræt  */
   ];
 
   return `
@@ -637,9 +637,11 @@ function pgKalender(params = {}) {
 
   return `
 <div class="side-kalender">
-  <div class="side-hd">
-    <h1>Årskalender 2027</h1>
-    <p class="side-sub">10 arrangementer — golf, netværk og oplevelser</p>
+  <div class="ph-hero" style="background-image:url('./images/lyg-bane-soe-bunker.jpg')">
+    <div class="ph-hero-indhold">
+      <h1>Årskalender 2027</h1>
+      <p>10 arrangementer — golf, netværk og oplevelser</p>
+    </div>
   </div>
 
   ${kommende.map(a => {
@@ -776,14 +778,10 @@ function pgTilmelding(params = {}) {
 
   return `
 <div class="side-tilmelding">
-  <!-- Indbydende tilmeldingshero -->
-  <div class="tilm-hero">
-    <div class="tilm-hero-inner">
-      <svg class="tilm-hero-ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-      <div>
-        <h1 class="tilm-hero-titel">Tilmeld dig</h1>
-        <p class="tilm-hero-sub">Sikker plads til sæsonens 10 arrangementer — golf, netværk og oplevelser</p>
-      </div>
+  <div class="ph-hero" style="background-image:url('./images/lyg-bane-spillere-bunker.jpg')">
+    <div class="ph-hero-indhold">
+      <h1>Tilmeld dig</h1>
+      <p>Sikker plads til sæsonens 10 arrangementer — golf, netværk og oplevelser</p>
     </div>
   </div>
 
@@ -993,9 +991,11 @@ function pgOm(params = {}) {
   const medlemmer = hentMedlemsvirksomheder();
   return `
 <div class="side-om">
-  <div class="side-hd">
-    <h1>Om Erhvervsklubben</h1>
-    <p class="side-sub">Professionelle rammer. Uformelt fællesskab.</p>
+  <div class="ph-hero" style="background-image:url('./images/ek-klubhus.jpg')">
+    <div class="ph-hero-indhold">
+      <h1>Om Erhvervsklubben</h1>
+      <p>Professionelle rammer. Uformelt fællesskab.</p>
+    </div>
   </div>
 
   <div class="om-sek">
@@ -1117,9 +1117,11 @@ const GOLF_IKONER = {
 function pgGolf(params = {}) {
   return `
 <div class="side-golf">
-  <div class="side-hd">
-    <h1>EK-Golf</h1>
-    <p class="side-sub">Golf og firmaarrangementer i professionelle rammer</p>
+  <div class="ph-hero" style="background-image:url('./images/lyg-golfer-udsving.jpg')">
+    <div class="ph-hero-indhold">
+      <h1>EK-Golf</h1>
+      <p>Golf og firmaarrangementer i professionelle rammer</p>
+    </div>
   </div>
 
   <!-- EK-Golf onsdag — fremhævet -->
@@ -1175,9 +1177,11 @@ function pgGolf(params = {}) {
 function pgSponsor(params = {}) {
   return `
 <div class="side-sponsor">
-  <div class="side-hd">
-    <h1>Sponsorater</h1>
-    <p class="side-sub">Individuelt tilpassede erhvervspartnerskaber</p>
+  <div class="ph-hero" style="background-image:url('./images/lyg-bane-spillere-bunker.jpg')">
+    <div class="ph-hero-indhold">
+      <h1>Sponsorater</h1>
+      <p>Individuelt tilpassede erhvervspartnerskaber</p>
+    </div>
   </div>
   <div class="sponsor-intro">
     <p>Sponsorater tilpasses individuelt. Priser og pakker aftales direkte med Lyngbygaard Erhvervsklub.</p>
@@ -1212,9 +1216,11 @@ function pgNyheder(params = {}) {
   const nyheder = DB.get('ek_nyheder') || [];
   return `
 <div class="side-nyheder">
-  <div class="side-hd">
-    <h1>Nyheder</h1>
-    <p class="side-sub">Seneste nyt fra Lyngbygaard Erhvervsklub</p>
+  <div class="ph-hero" style="background-image:url('./images/lyg-brasserie-interioe.jpg')">
+    <div class="ph-hero-indhold">
+      <h1>Nyheder</h1>
+      <p>Seneste nyt fra Lyngbygaard Erhvervsklub</p>
+    </div>
   </div>
   ${nyheder.length ? nyheder.map(n=>`
   <div class="nyhed-kort">
@@ -1235,9 +1241,11 @@ function pgNyheder(params = {}) {
 function pgKontakt(params = {}) {
   return `
 <div class="side-kontakt">
-  <div class="side-hd">
-    <h1>Kontakt</h1>
-    <p class="side-sub">Vi svarer gerne på spørgsmål om erhvervsklubben</p>
+  <div class="ph-hero" style="background-image:url('./images/lyg-bane-soe-aften.jpg')">
+    <div class="ph-hero-indhold">
+      <h1>Kontakt</h1>
+      <p>Vi svarer gerne på spørgsmål om erhvervsklubben</p>
+    </div>
   </div>
   <div class="kontakt-grid">
     <div class="kontakt-info-sek">

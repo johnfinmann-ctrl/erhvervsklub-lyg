@@ -11,19 +11,25 @@
    · Offline fallback → cached index.html
    ================================================================ */
 
-const CACHE_VERSION = 'lyg-erhverv-v8.9.2';
+const CACHE_VERSION = 'lyg-erhverv-v8.9.9';
 const BASE          = self.registration.scope;
 
 const PRECACHE_URLS = [
   BASE + 'index.html',
-  BASE + 'style.css?v=8.9',
-  BASE + 'app.js?v=8.9',
-  BASE + 'manifest.json?v=8.9',
+  BASE + 'style.css?v=8.9.9',
+  BASE + 'app.js?v=8.9.9',
+  BASE + 'manifest.json?v=8.9.9',
   BASE + 'icons/icon-192.png',
   BASE + 'icons/icon-512.png',
   BASE + 'images/lyg-logo-transparent.png',
-  BASE + 'images/ek-klubhus.jpg',
-  BASE + 'images/klubhus-hero.jpg',
+  /* Ken Burns hero — 4 autentiske billeder v8.9.9 */
+  BASE + 'images/kenburns-01-golfbane.jpg',
+  BASE + 'images/kenburns-02-klubhus.jpg',
+  BASE + 'images/kenburns-03-golfspiller.jpg',
+  BASE + 'images/kenburns-04-portraet.jpg',
+  /* Undersider ph-hero */
+  BASE + 'images/lyg-bane-soe-bunker.jpg',
+  BASE + 'images/lyg-bane-soe-aften.jpg',
 ];
 
 /* Cache-first: statiske assets */
