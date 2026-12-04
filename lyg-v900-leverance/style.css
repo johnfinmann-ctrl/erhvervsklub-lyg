@@ -1,0 +1,2593 @@
+/* ================================================================
+   LYNGBYGAARD ERHVERVSKLUB — style.css v8.9.2
+   Professional Design Update
+   Farve-tokens: mørkegrøn · guld · creme
+   Kontrast: WCAG AA overholdt på alle tekstelementer
+   ================================================================ */
+
+/* ── TOKENS ─────────────────────────────────────────────────── */
+:root {
+  /* ── iOS Safe Areas ─── */
+  --safe-top:    env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --p:    #0d2b1a;   /* primær mørkegrøn */
+  --p2:   #163d25;   /* lidt lysere grøn */
+  --p3:   #1e5230;   /* lyseste grøn */
+  --g:    #b8973a;   /* guld */
+  --g2:   #d4b05a;   /* lys guld */
+  --cr:   #f5f0e6;   /* creme */
+  --cr2:  #ede6d4;   /* mørkere creme */
+  --wh:   #ffffff;
+  --txt:  #1a2e1f;   /* mørk tekst — god kontrast */
+  --txt2: #3d5245;   /* sekundær tekst */
+  --muted:#647a6b;
+  --err:  #c0392b;
+  --ok:   #1a7340;
+  --warn: #c17a00;
+  --bg:   #f7f4ee;   /* side-baggrund */
+  --card: #ffffff;
+  --bord: #d8d0c0;
+  --r-s:  .5rem;
+  --r-m:  .875rem;
+  --r-l:  1.25rem;
+  --sh-s: 0 1px 4px rgba(13,43,26,.10);
+  --sh-m: 0 4px 16px rgba(13,43,26,.12);
+  --sh-l: 0 8px 32px rgba(13,43,26,.14);
+  --nav-h: 60px;
+  --bar-h: 36px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+
+/* ── RESET ───────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--txt);
+  background: var(--bg);
+  min-height: 100dvh;
+  overscroll-behavior-y: none;
+}
+img { display: block; max-width: 100%; height: auto; }
+a { color: var(--g); text-decoration: none; }
+a:hover { text-decoration: underline; }
+button { cursor: pointer; font-family: inherit; border: none; }
+input, select, textarea { font-family: inherit; }
+
+/* ── LAYOUT ──────────────────────────────────────────────────── */
+#app-wrap {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  /* Info-bjælke sidder UNDER indholdet nu (over bottom-nav), så top-padding er kun safe-area */
+  padding-top: var(--safe-top);
+  /* Bottom padding: nav + info-bjælke + safe area */
+  padding-bottom: calc(var(--nav-h) + var(--bar-h) + var(--safe-bottom));
+  /* Forhindrer vandret overflow globalt */
+  overflow-x: hidden;
+}
+
+#main-content {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  /* Sikrer at intet stikker ud */
+  max-width: 100vw;
+}
+
+/* ── INFORMATIONSBJÆLKE — fast bjælke umiddelbart over bottom-nav ─ */
+#info-bjaelke {
+  position: fixed;
+  /* Placeres over bottom-nav — beregnet fra bunden */
+  bottom: calc(var(--nav-h) + var(--safe-bottom));
+  left: 0; right: 0;
+  top: auto;
+  z-index: 95;
+  height: var(--bar-h);
+  background: var(--p2);
+  border-top: 1px solid rgba(184,151,58,.3);
+  color: var(--cr);
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  cursor: pointer;
+}
+.ib-inner {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: 0 1rem;
+  font-size: .75rem;
+  font-weight: 500;
+  letter-spacing: .03em;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ib-label { color: var(--g); font-weight: 700; text-transform: uppercase; font-size: .68rem; flex-shrink: 0; }
+.ib-sep { color: var(--p3); flex-shrink: 0; }
+.ib-titel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.ib-dato { color: var(--cr2); flex-shrink: 0; }
+.ib-badge {
+  background: var(--g);
+  color: var(--p);
+  font-weight: 800;
+  font-size: .65rem;
+  padding: .15rem .45rem;
+  border-radius: 2rem;
+  flex-shrink: 0;
+}
+
+/* ── BUNDNAVIGATION ───────────────────────────────────────────── */
+#bottom-nav {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  z-index: 100;
+  height: calc(var(--nav-h) + var(--safe-bottom));
+  background: var(--p);
+  border-top: 2px solid var(--g);
+  display: flex;
+  align-items: flex-start;
+  padding-top: 4px;
+  padding-bottom: var(--safe-bottom);
+}
+.nav-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 4px;
+  background: none;
+  color: rgba(255,255,255,.55);
+  font-size: .64rem;
+  font-weight: 600;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+  transition: color .15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.nav-item.active { color: var(--g); }
+.nav-item:active { opacity: .75; }
+.nav-ikon {
+  width: 22px; height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ── BANNER: OPDATERING ───────────────────────────────────────── */
+#update-banner {
+  display: none;
+  position: fixed;
+  top: var(--bar-h); left: 0; right: 0;
+  z-index: 90;
+  background: var(--g);
+  color: var(--p);
+  padding: .6rem 1rem;
+  font-size: .85rem;
+  font-weight: 600;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+#update-banner button {
+  background: var(--p);
+  color: var(--g);
+  border: none;
+  border-radius: var(--r-s);
+  padding: .3rem .75rem;
+  font-size: .8rem;
+  font-weight: 700;
+}
+
+/* ── BANNER: INSTALLER ───────────────────────────────────────── */
+#install-banner {
+  display: none;
+  position: fixed;
+  bottom: calc(var(--nav-h) + var(--safe-bottom) + .5rem);
+  left: .75rem; right: .75rem;
+  z-index: 90;
+  background: var(--p);
+  color: var(--cr);
+  border: 1px solid var(--g);
+  border-radius: var(--r-m);
+  padding: .75rem 1rem;
+  font-size: .85rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  box-shadow: var(--sh-l);
+}
+#install-banner strong { color: var(--g); }
+.install-banner-knapper { display: flex; gap: .5rem; flex-shrink: 0; }
+
+/* ── IOS INSTALL MODAL ────────────────────────────────────────── */
+#ios-install-modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(13,43,26,.7);
+  align-items: flex-end;
+  justify-content: center;
+  padding: .75rem;
+  backdrop-filter: blur(4px);
+}
+.ios-modal-kort {
+  background: var(--p);
+  border: 1px solid var(--g);
+  border-radius: var(--r-l) var(--r-l) var(--r-s) var(--r-s);
+  padding: 1.5rem 1.25rem;
+  color: var(--cr);
+  max-width: 480px;
+  width: 100%;
+}
+.ios-modal-kort h2 { color: var(--g); font-size: 1.1rem; margin-bottom: .75rem; }
+.pwa-trin { display: flex; align-items: center; gap: .75rem; margin-bottom: .6rem; font-size: .9rem; }
+.pwa-nr {
+  min-width: 26px; height: 26px;
+  border-radius: 50%;
+  background: var(--g);
+  color: var(--p);
+  font-weight: 800;
+  font-size: .8rem;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+
+/* ── INTRO OVERLAY ────────────────────────────────────────────── */
+#intro-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  background: var(--p);
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 1.5rem;
+  opacity: 0;
+  transition: opacity .4s;
+}
+#intro-overlay.intro-aktiv { opacity: 1; }
+.intro-logo {
+  width: 100px; height: 100px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3px solid var(--g);
+  display: flex; align-items: center; justify-content: center;
+  animation: introPuls 1.5s ease-in-out infinite alternate;
+}
+@keyframes introPuls {
+  from { box-shadow: 0 0 0 0 rgba(184,151,58,.3); }
+  to   { box-shadow: 0 0 0 20px rgba(184,151,58,0); }
+}
+.intro-tekst { color: var(--cr); text-align: center; }
+.intro-tekst strong { display: block; font-size: 1.3rem; font-weight: 800; letter-spacing: .08em; color: var(--g); }
+.intro-tekst span { font-size: .85rem; opacity: .7; }
+
+/* ── SIDE-WRAPPER FÆLLES ──────────────────────────────────────── */
+/* max-width her forårsagede horisontalt overflow på iPad og klippede kort */
+[class^="side-"] { padding: 1rem 1rem 2rem; box-sizing: border-box; width: 100%; }
+.side-hd { margin-bottom: 1.25rem; }
+.side-hd h1 {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--p);
+  letter-spacing: -.01em;
+}
+.side-hd p.side-sub { color: var(--muted); font-size: .9rem; margin-top: .2rem; }
+
+/* ── KNAPPER ──────────────────────────────────────────────────── */
+.knap-p {
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--g);
+  color: var(--p);
+  font-weight: 800;
+  font-size: .88rem;
+  letter-spacing: .04em;
+  padding: .75rem 1.5rem;
+  border-radius: var(--r-s);
+  border: none;
+  cursor: pointer;
+  transition: background .15s, transform .1s;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.knap-p:hover { background: var(--g2); }
+.knap-p:active { transform: scale(.97); }
+.knap-sek {
+  display: inline-flex; align-items: center; justify-content: center;
+  background: transparent;
+  color: var(--p);
+  font-weight: 700;
+  font-size: .88rem;
+  padding: .7rem 1.4rem;
+  border-radius: var(--r-s);
+  border: 1.5px solid var(--p);
+  cursor: pointer;
+  transition: background .15s;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.knap-sek:hover { background: rgba(13,43,26,.06); }
+.knap-sek.sm, .knap-p.sm { padding: .45rem .9rem; font-size: .8rem; }
+.full-w { width: 100%; }
+.mt1 { margin-top: .75rem; }
+
+/* ── FORMULAR ─────────────────────────────────────────────────── */
+.form-row { display: flex; flex-direction: column; gap: .35rem; margin-bottom: .9rem; }
+.form-row label { font-size: .85rem; font-weight: 600; color: var(--txt); }
+.input-felt {
+  width: 100%;
+  background: var(--wh);
+  border: 1.5px solid var(--bord);
+  border-radius: var(--r-s);
+  padding: .65rem .9rem;
+  font-size: .95rem;
+  color: var(--txt);
+  transition: border-color .15s;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.input-felt:focus {
+  outline: none;
+  border-color: var(--g);
+  box-shadow: 0 0 0 3px rgba(184,151,58,.18);
+}
+select.input-felt { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpolyline points='1,1 6,7 11,1' fill='none' stroke='%230d2b1a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .9rem center; padding-right: 2.5rem; }
+textarea.input-felt { resize: vertical; }
+.form-status {
+  padding: .65rem .9rem;
+  border-radius: var(--r-s);
+  font-size: .88rem;
+  font-weight: 600;
+}
+.form-status.ok   { background: #e8f5ed; color: var(--ok); border: 1px solid #a3d9b4; }
+.form-status.fejl { background: #fdecea; color: var(--err); border: 1px solid #f5c0bb; }
+.form-status.info { background: #fff8e1; color: var(--warn); border: 1px solid #f5e09a; }
+.gdpr-check { margin-top: .25rem; }
+.check-label { display: flex; align-items: flex-start; gap: .6rem; font-size: .85rem; cursor: pointer; }
+.check-label input { margin-top: .2rem; flex-shrink: 0; accent-color: var(--g); }
+
+/* ── SECTION-HEADER ───────────────────────────────────────────── */
+.sek-h {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--p);
+  margin-bottom: .75rem;
+}
+.sek-p { color: var(--txt2); font-size: .95rem; margin-bottom: 1rem; }
+.muted { color: var(--muted); font-size: .88rem; }
+
+/* ================================================================
+   FORSIDE
+   ================================================================ */
+
+/* ── HERO — Ken Burns 4-foto slideshow ───────────────────────── */
+.hero-wrap {
+  position: relative;
+  height: 60vw;
+  min-height: 240px;
+  max-height: 380px;
+  overflow: hidden;
+  margin: -1rem -1rem 0;
+}
+.hero-slides {
+  position: absolute;
+  inset: 0;
+}
+.hero-slide {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center center;
+  opacity: 0;
+  animation: kenBurns1 16s ease-in-out infinite alternate;
+  transition: opacity 1.2s ease;
+}
+.hero-slide.aktiv {
+  opacity: 1;
+}
+/* Slide 4 (portræt): top-justeret så ansigt ikke beskæres */
+.hero-slide:nth-child(4) {
+  background-position: center 15%;
+}
+/* Hvert slide har individuel Ken Burns-retning — 16s = 4s × 4 billeder */
+.hero-slide:nth-child(1) { animation-name: kenBurns1; }
+.hero-slide:nth-child(2) { animation-name: kenBurns2; }
+.hero-slide:nth-child(3) { animation-name: kenBurns3; }
+.hero-slide:nth-child(4) { animation-name: kenBurns4; }
+@keyframes kenBurns1 { from { transform: scale(1)    translate(0,0);    } to { transform: scale(1.08) translate(-2%,-1%); } }
+@keyframes kenBurns2 { from { transform: scale(1.06) translate(1%,0);   } to { transform: scale(1)    translate(0,0);      } }
+@keyframes kenBurns3 { from { transform: scale(1)    translate(0,1%);   } to { transform: scale(1.07) translate(-1%,0);    } }
+@keyframes kenBurns4 { from { transform: scale(1.05) translate(0,-2%);  } to { transform: scale(1)    translate(1%,0);     } }
+/* Respekter brugerens reducerede bevægelses-indstilling */
+@media (prefers-reduced-motion: reduce) {
+  .hero-slide { animation: none; }
+}
+
+.hero-gradient {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(13,43,26,.25) 0%,
+    rgba(13,43,26,.5) 50%,
+    rgba(13,43,26,.82) 100%
+  );
+  z-index: 1;
+}
+.hero-content {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  text-align: center;
+  padding: 1.25rem 1rem 2.5rem;
+}
+.hero-logo-wrap { margin-bottom: .6rem; }
+.hero-logo {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 10px rgba(0,0,0,.5)) brightness(1.1);
+}
+.hero-eyebrow {
+  color: var(--g);
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  margin-bottom: .5rem;
+  opacity: .9;
+}
+/* Serif overskrift — eksklusivt udtryk */
+.hero-titel-serif {
+  font-family: Georgia, 'Palatino Linotype', 'Book Antiqua', Palatino, serif;
+  color: var(--wh);
+  font-size: clamp(1.9rem, 7vw, 2.8rem);
+  font-weight: 700;
+  letter-spacing: .02em;
+  line-height: 1.08;
+  margin-bottom: .5rem;
+  text-shadow: 0 2px 12px rgba(0,0,0,.35);
+}
+.hero-tagline {
+  color: rgba(245,240,230,.88);
+  font-size: clamp(.82rem, 2.5vw, 1rem);
+  font-style: italic;
+  margin-bottom: 1rem;
+  letter-spacing: .01em;
+}
+.hero-cta-gruppe {
+  display: flex;
+  gap: .6rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.hero-cta-p {
+  background: var(--g);
+  color: var(--p);
+  font-weight: 800;
+  font-size: .84rem;
+  letter-spacing: .05em;
+  padding: .65rem 1.4rem;
+  border-radius: var(--r-s);
+  border: none;
+  cursor: pointer;
+  transition: background .15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.hero-cta-p:hover { background: var(--g2); }
+.hero-cta-s {
+  background: transparent;
+  color: var(--cr);
+  font-weight: 600;
+  font-size: .84rem;
+  letter-spacing: .03em;
+  padding: .65rem 1.4rem;
+  border-radius: var(--r-s);
+  border: 1.5px solid rgba(245,240,230,.5);
+  cursor: pointer;
+  transition: background .15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.hero-cta-s:hover { background: rgba(245,240,230,.12); }
+/* Slideshow prikker */
+.hero-prikker {
+  position: absolute;
+  bottom: .6rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  gap: .4rem;
+}
+.hero-prik {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: rgba(245,240,230,.4);
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  transition: background .2s, transform .2s;
+}
+.hero-prik.aktiv {
+  background: var(--g);
+  transform: scale(1.3);
+}
+
+/* PC-grid: næste arr + kommende side om side */
+.forside-pc-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.naest-arr-kolonne { flex: 1; }
+.kommende-kolonne { flex: 1; }
+.kommende-sek { margin-bottom: 0; }
+
+/* Næste arrangement-banner */
+.naest-arr-banner {
+  margin: 1rem 0;
+  background: var(--p);
+  border-radius: var(--r-m);
+  padding: 1.25rem;
+  color: var(--cr);
+  cursor: pointer;
+  box-shadow: var(--sh-m);
+  border-left: 4px solid var(--g);
+}
+.ingen-arr { cursor: default; }
+.nab-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: .5rem; }
+.nab-label { font-size: .68rem; font-weight: 800; letter-spacing: .12em; color: var(--g); text-transform: uppercase; }
+.nab-badge {
+  background: var(--g);
+  color: var(--p);
+  font-size: .68rem;
+  font-weight: 800;
+  padding: .15rem .5rem;
+  border-radius: 2rem;
+  letter-spacing: .04em;
+}
+.nab-titel {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--wh);
+  line-height: 1.2;
+  margin-bottom: .6rem;
+}
+.nab-meta { display: flex; flex-direction: column; gap: .2rem; font-size: .83rem; color: rgba(245,240,230,.85); margin-bottom: .75rem; }
+.nab-besk { font-size: .88rem; color: rgba(245,240,230,.75); margin-bottom: 1rem; line-height: 1.5; }
+.nab-cta-wrap { display: flex; gap: .6rem; flex-wrap: wrap; }
+.nab-cta { flex-shrink: 0; }
+.nab-info {
+  background: transparent;
+  color: var(--cr);
+  border-color: rgba(245,240,230,.4);
+}
+.nab-info:hover { background: rgba(245,240,230,.1); }
+
+/* Stats */
+.stats-bjaelke {
+  display: flex;
+  align-items: center;
+  background: var(--wh);
+  border-radius: var(--r-m);
+  padding: .9rem;
+  margin-bottom: 1rem;
+  box-shadow: var(--sh-s);
+}
+.stat-item { flex: 1; text-align: center; display: flex; flex-direction: column; }
+.stat-tal { font-size: 1.3rem; font-weight: 900; color: var(--p); }
+.stat-lbl { font-size: .72rem; color: var(--muted); font-weight: 600; }
+.stat-sep { width: 1px; height: 2.5rem; background: var(--bord); }
+
+/* Forside-sektioner */
+.forside-sek { margin-bottom: 1.25rem; background: var(--card); border-radius: var(--r-m); padding: 1.25rem; box-shadow: var(--sh-s); }
+
+/* Mini-arr-liste */
+.mini-arr-liste { display: flex; flex-direction: column; gap: .5rem; margin-bottom: .9rem; }
+.mini-arr-kort {
+  display: flex;
+  align-items: center;
+  gap: .9rem;
+  padding: .75rem;
+  background: var(--bg);
+  border-radius: var(--r-s);
+  cursor: pointer;
+  transition: background .15s;
+}
+.mini-arr-kort:hover { background: var(--cr2); }
+.mak-dato {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-width: 44px; width: 44px; height: 44px;
+  background: var(--p);
+  color: var(--cr);
+  border-radius: var(--r-s);
+  flex-shrink: 0;
+}
+.mak-dag { font-size: 1.1rem; font-weight: 900; line-height: 1; }
+.mak-mdr { font-size: .6rem; font-weight: 700; text-transform: uppercase; opacity: .8; }
+.mak-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mak-titel { font-size: .9rem; font-weight: 700; color: var(--txt); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mak-type { font-size: .75rem; color: var(--muted); }
+.mak-pil { width: 18px; height: 18px; color: var(--muted); flex-shrink: 0; }
+
+/* Om-EK punkter */
+.om-punkter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin: .75rem 0; }
+.om-p { display: flex; flex-direction: column; gap: .2rem; padding: .75rem; background: var(--bg); border-radius: var(--r-s); }
+.om-ikon { font-size: 1.2rem; }
+.om-p strong { font-size: .85rem; color: var(--p); }
+.om-p span { font-size: .78rem; color: var(--muted); }
+
+/* EK-Golf forside-sek */
+.ekgolf-sek { background: var(--p); }
+.ekgolf-sek .sek-h { color: var(--g); }
+.ekgolf-sek .sek-p { color: rgba(245,240,230,.85); }
+
+/* Push-sek */
+.push-sek { border: 1px solid var(--bord); }
+
+/* Footer */
+.app-footer {
+  margin-top: 2rem;
+  padding: 2rem 1.25rem;
+  background: var(--p);
+  border-radius: var(--r-m) var(--r-m) 0 0;
+  color: rgba(245,240,230,.75);
+  text-align: center;
+}
+.footer-logo { display: flex; align-items: center; justify-content: center; gap: .6rem; margin-bottom: .75rem; }
+.footer-logo span { font-size: 1rem; font-weight: 800; color: var(--g); }
+.footer-adresse { font-size: .82rem; margin-bottom: .3rem; }
+.footer-kontakt { font-size: .82rem; margin-bottom: .3rem; }
+.footer-kontakt a, .footer-lyg a { color: var(--g); }
+.footer-lyg { font-size: .82rem; margin-bottom: .5rem; }
+.footer-credit { font-size: .72rem; opacity: .6; }
+.footer-ver { font-size: .68rem; opacity: .4; margin-top: .2rem; }
+
+/* ================================================================
+   KALENDER
+   ================================================================ */
+.side-kalender { padding-bottom: 2rem; }
+
+/* Arrangement-kort */
+.arr-kort {
+  background: var(--card);
+  border-radius: var(--r-m);
+  padding: 1.1rem;
+  margin-bottom: .9rem;
+  box-shadow: var(--sh-s);
+  border: 1.5px solid transparent;
+  transition: border-color .15s;
+}
+.arr-kort.fremhaevet { border-color: var(--g); }
+.arkiv-kort { opacity: .65; }
+
+/* Arrangement-kort top */
+.ak-top { display: flex; align-items: flex-start; gap: .9rem; margin-bottom: .75rem; }
+.ak-dato-boks {
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  min-width: 56px; width: 56px;
+  background: var(--p);
+  color: var(--cr);
+  border-radius: var(--r-s);
+  padding: .4rem .2rem;
+  flex-shrink: 0;
+}
+.ak-dag { font-size: 1.5rem; font-weight: 900; line-height: 1; }
+.ak-mdr { font-size: .7rem; font-weight: 700; text-transform: uppercase; opacity: .8; }
+.ak-aar { font-size: .62rem; opacity: .6; }
+.arkiv-dato { background: var(--muted); }
+.ak-info { flex: 1; min-width: 0; }
+.ak-type-badge {
+  display: inline-block;
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--g);
+  background: rgba(184,151,58,.12);
+  padding: .15rem .55rem;
+  border-radius: 2rem;
+  margin-bottom: .4rem;
+}
+.muted-badge { color: var(--muted); background: rgba(100,122,107,.1); }
+.ak-titel { font-size: 1rem; font-weight: 800; color: var(--p); line-height: 1.25; margin-bottom: .4rem; }
+.ak-meta { display: flex; flex-direction: column; gap: .15rem; font-size: .8rem; color: var(--txt2); }
+.ak-haaster {
+  background: var(--err);
+  color: var(--wh);
+  font-size: .7rem;
+  font-weight: 800;
+  padding: .2rem .45rem;
+  border-radius: var(--r-s);
+  flex-shrink: 0;
+}
+.ak-besk { font-size: .88rem; color: var(--txt2); line-height: 1.55; margin-bottom: .75rem; }
+.ak-frist {
+  display: flex; align-items: center; gap: .4rem;
+  font-size: .82rem;
+  color: var(--txt2);
+  margin-bottom: .5rem;
+}
+.frist-udloebet { color: var(--err); }
+.ak-pris { font-size: .82rem; color: var(--txt2); margin-bottom: .6rem; }
+.ak-knapper { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.tilmeldt-badge {
+  display: inline-flex;
+  align-items: center;
+  background: #e8f5ed;
+  color: var(--ok);
+  font-size: .78rem;
+  font-weight: 700;
+  padding: .25rem .65rem;
+  border-radius: 2rem;
+  border: 1px solid #a3d9b4;
+}
+.frist-badge {
+  display: inline-flex;
+  align-items: center;
+  background: #fdecea;
+  color: var(--err);
+  font-size: .78rem;
+  font-weight: 700;
+  padding: .25rem .65rem;
+  border-radius: 2rem;
+}
+.ak-afholdt-badge {
+  background: var(--bg);
+  color: var(--muted);
+  font-size: .68rem;
+  font-weight: 700;
+  padding: .15rem .5rem;
+  border-radius: 2rem;
+  flex-shrink: 0;
+  align-self: flex-start;
+}
+.afmeld-dialog {
+  margin-top: .75rem;
+  padding: .9rem;
+  background: #fdecea;
+  border-radius: var(--r-s);
+  border: 1px solid #f5c0bb;
+  font-size: .88rem;
+  color: var(--err);
+}
+.arkiv-sek { margin-top: 1rem; }
+.tidl-arr-link { margin-top: 1.5rem; display: flex; flex-direction: column; gap: .75rem; }
+
+/* ================================================================
+   TILMELDING
+   ================================================================ */
+.tilm-form-wrap {
+  background: var(--card);
+  border-radius: var(--r-m);
+  padding: 1.25rem;
+  margin-bottom: 1.5rem;
+  box-shadow: var(--sh-s);
+}
+.valgt-arr-info {
+  background: var(--cr);
+  border-radius: var(--r-s);
+  padding: .9rem;
+  display: flex; flex-direction: column; gap: .25rem;
+  border-left: 3px solid var(--g);
+}
+.valgt-arr-info strong { font-size: 1rem; font-weight: 800; color: var(--p); }
+.valgt-arr-info span { font-size: .82rem; color: var(--txt2); }
+.tilm-bekr-boks {
+  text-align: center;
+  padding: 1.5rem 1rem;
+}
+.bekr-ikon {
+  width: 56px; height: 56px;
+  border-radius: 50%;
+  background: var(--ok);
+  color: var(--wh);
+  font-size: 1.75rem;
+  font-weight: 900;
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto .9rem;
+}
+.tilm-bekr-boks h2 { color: var(--p); font-size: 1.2rem; margin-bottom: .5rem; }
+.tilm-bekr-boks p { color: var(--txt2); font-size: .88rem; margin-bottom: 1rem; }
+.mine-tilm-sek { background: var(--card); border-radius: var(--r-m); padding: 1.25rem; box-shadow: var(--sh-s); }
+.mine-tilm-liste { display: flex; flex-direction: column; gap: .5rem; margin-bottom: .75rem; }
+.mine-tilm-kort {
+  display: flex; align-items: center; gap: .5rem; justify-content: space-between;
+  padding: .65rem .75rem;
+  background: var(--bg);
+  border-radius: var(--r-s);
+  font-size: .88rem;
+}
+.mine-tilm-kort strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tilm-arr-info { margin-bottom: .9rem; }
+
+/* ================================================================
+   OM (EK)
+   ================================================================ */
+.om-sek { background: var(--card); border-radius: var(--r-m); padding: 1.25rem; margin-bottom: 1rem; box-shadow: var(--sh-s); }
+.om-tekst { font-size: .92rem; color: var(--txt2); line-height: 1.65; margin-bottom: 1rem; }
+.om-punkter { display: flex; flex-direction: column; gap: .5rem; }
+.om-punkt-kort { background: var(--bg); border-radius: var(--r-s); padding: .75rem; }
+.om-punkt-kort strong { display: block; font-size: .9rem; color: var(--p); margin-bottom: .25rem; }
+.om-punkt-kort p { font-size: .82rem; color: var(--txt2); }
+.ekgolf-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin: .75rem 0; }
+.ekgolf-kort { background: var(--bg); border-radius: var(--r-s); padding: .75rem; display: flex; flex-direction: column; gap: .2rem; }
+.ek-ikon { font-size: 1.2rem; }
+.ekgolf-kort strong { font-size: .85rem; color: var(--p); }
+.ekgolf-kort span { font-size: .78rem; color: var(--muted); }
+.bliv-medl-sek { background: var(--cr); border: 1px solid var(--g); }
+.pwa-sek { border: 1px dashed var(--bord); }
+.pwa-guide { margin-top: .5rem; }
+.medl-soeg { margin-bottom: .75rem; }
+.medl-grid .medl-kort-wrap { display: flex; flex-wrap: wrap; gap: .4rem; }
+.medl-kort {
+  background: var(--bg);
+  border-radius: var(--r-s);
+  padding: .35rem .65rem;
+  font-size: .78rem;
+  color: var(--txt2);
+  font-weight: 500;
+  border: 1px solid var(--bord);
+}
+
+/* ================================================================
+   EK-GOLF
+   ================================================================ */
+.golf-intro-kort {
+  background: var(--p);
+  border-radius: var(--r-m);
+  padding: 1.25rem;
+  margin-bottom: 1.25rem;
+  color: var(--cr);
+}
+.golf-intro-kort h2 { color: var(--g); font-size: 1.1rem; margin-bottom: .6rem; }
+.golf-intro-kort p { font-size: .88rem; opacity: .85; margin-bottom: 1rem; }
+.golf-arr-sek { margin-bottom: 1rem; }
+.golf-arr-grid { display: flex; flex-direction: column; gap: .75rem; }
+.golf-arr-kort {
+  background: var(--card);
+  border-radius: var(--r-m);
+  padding: 1.1rem;
+  box-shadow: var(--sh-s);
+}
+.golf-arr-kort h3 { font-size: 1rem; font-weight: 800; color: var(--p); margin-bottom: .4rem; }
+.golf-arr-kort p { font-size: .85rem; color: var(--txt2); margin-bottom: .6rem; }
+.golf-inkl { list-style: none; padding: 0; margin-bottom: .75rem; display: flex; flex-direction: column; gap: .2rem; }
+.golf-inkl li { font-size: .8rem; color: var(--txt2); display: flex; align-items: center; gap: .4rem; }
+.golf-inkl li::before { content: '✓'; color: var(--g); font-weight: 800; flex-shrink: 0; }
+
+/* ================================================================
+   SPONSOR
+   ================================================================ */
+.sponsor-intro { background: var(--cr); border-radius: var(--r-m); padding: 1rem; margin-bottom: 1rem; border: 1px solid var(--g); }
+.sponsor-intro p { font-size: .88rem; color: var(--txt2); }
+.sponsor-fordele-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-bottom: 1.25rem; }
+.sponsor-fordel-kort {
+  background: var(--card);
+  border-radius: var(--r-m);
+  padding: 1rem .9rem;
+  box-shadow: var(--sh-s);
+  display: flex; flex-direction: column; gap: .3rem;
+}
+.sf-ikon { font-size: 1.5rem; }
+.sponsor-fordel-kort strong { font-size: .88rem; color: var(--p); }
+.sponsor-fordel-kort p { font-size: .78rem; color: var(--txt2); }
+.sponsor-cta-sek { background: var(--p); border-radius: var(--r-m); padding: 1.25rem; margin-bottom: 1rem; }
+.sponsor-cta-sek h2 { color: var(--g); margin-bottom: .5rem; }
+.sponsor-cta-sek p { color: rgba(245,240,230,.85); font-size: .88rem; margin-bottom: 1rem; }
+.nuv-sponsorer { margin-top: 1rem; }
+.sponsor-liste { display: flex; flex-direction: column; gap: .5rem; margin-top: .6rem; }
+.sponsor-kort { background: var(--card); border-radius: var(--r-s); padding: .75rem 1rem; box-shadow: var(--sh-s); }
+.sponsor-kort.ledig { border: 1.5px dashed var(--bord); background: none; }
+.sponsor-kort.ledig span { color: var(--muted); font-size: .85rem; }
+
+/* ================================================================
+   NYHEDER
+   ================================================================ */
+.nyhed-kort {
+  background: var(--card);
+  border-radius: var(--r-m);
+  padding: 1.1rem;
+  margin-bottom: .9rem;
+  box-shadow: var(--sh-s);
+  border-top: 3px solid var(--g);
+}
+.nyhed-dato { font-size: .72rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; margin-bottom: .4rem; }
+.nyhed-titel { font-size: 1.05rem; font-weight: 800; color: var(--p); margin-bottom: .5rem; }
+.nyhed-tekst { font-size: .88rem; color: var(--txt2); line-height: 1.6; margin-bottom: .75rem; }
+.ingen-nyheder { text-align: center; padding: 3rem 1rem; color: var(--muted); }
+
+/* ================================================================
+   KONTAKT
+   ================================================================ */
+.kontakt-grid { display: flex; flex-direction: column; gap: 1rem; }
+.kontakt-info-sek { display: flex; flex-direction: column; gap: .75rem; }
+.kontakt-kort { background: var(--card); border-radius: var(--r-m); padding: 1.25rem; box-shadow: var(--sh-s); }
+.kontakt-kort h2 { font-size: 1rem; font-weight: 800; color: var(--p); margin-bottom: .75rem; }
+.kontakt-kort h3 { font-size: .9rem; font-weight: 700; color: var(--p); margin-bottom: .4rem; }
+.kontakt-linje { display: flex; align-items: flex-start; gap: .6rem; font-size: .88rem; color: var(--txt2); margin-bottom: .4rem; }
+.kontakt-form-sek { background: var(--card); border-radius: var(--r-m); padding: 1.25rem; box-shadow: var(--sh-s); }
+
+/* ================================================================
+   ADMIN
+   ================================================================ */
+.side-admin { padding-bottom: 2rem; }
+.admin-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; }
+.admin-hd h1 { font-size: 1.5rem; font-weight: 800; color: var(--p); }
+.admin-login-boks { background: var(--card); border-radius: var(--r-m); padding: 1.5rem; text-align: center; box-shadow: var(--sh-s); }
+.admin-login-boks p { color: var(--txt2); margin-bottom: 1rem; }
+.admin-tabs { display: flex; gap: .4rem; overflow-x: auto; margin-bottom: 1rem; padding-bottom: .25rem; }
+.ad-tab {
+  flex-shrink: 0;
+  background: transparent;
+  color: var(--txt2);
+  font-size: .82rem;
+  font-weight: 600;
+  padding: .45rem .9rem;
+  border-radius: var(--r-s);
+  border: 1.5px solid var(--bord);
+  cursor: pointer;
+}
+.ad-tab.active { background: var(--p); color: var(--g); border-color: var(--p); }
+.ad-sek {
+  background: var(--card);
+  border-radius: var(--r-m);
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+  box-shadow: var(--sh-s);
+}
+.ad-sek-h { font-size: 1rem; font-weight: 800; color: var(--p); margin-bottom: .9rem; }
+.push-info-boks { background: var(--cr); border-radius: var(--r-s); padding: .9rem; margin-bottom: .75rem; font-size: .85rem; }
+.push-info-boks code { font-size: .8rem; background: rgba(13,43,26,.08); padding: .1rem .3rem; border-radius: 3px; }
+.paamind-grid { display: flex; flex-direction: column; gap: .5rem; margin-bottom: .75rem; }
+.paamind-kort { background: var(--bg); border-radius: var(--r-s); padding: .65rem .85rem; display: flex; justify-content: space-between; align-items: center; font-size: .85rem; }
+.paamind-kort strong { color: var(--p); font-weight: 700; }
+.ad-tbl { width: 100%; border-collapse: collapse; font-size: .82rem; }
+.ad-tbl th { background: var(--bg); color: var(--p); font-weight: 700; padding: .5rem .6rem; text-align: left; border-bottom: 2px solid var(--bord); }
+.ad-tbl td { padding: .4rem .6rem; border-bottom: 1px solid var(--bord); color: var(--txt2); }
+.arr-liste-admin { display: flex; flex-direction: column; gap: .4rem; }
+.arr-kort-admin { display: flex; align-items: center; gap: .75rem; padding: .6rem .75rem; background: var(--bg); border-radius: var(--r-s); }
+.aka-dato { font-size: .78rem; font-weight: 700; color: var(--muted); min-width: 60px; }
+.aka-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.aka-info strong { font-size: .88rem; color: var(--p); }
+.aka-info span { font-size: .75rem; color: var(--muted); }
+.aka-status { font-size: .72rem; font-weight: 700; color: var(--ok); text-transform: uppercase; }
+.aka-status.aflyst { color: var(--err); }
+.inst-info { background: var(--bg); border-radius: var(--r-s); padding: .9rem; margin-bottom: .75rem; font-size: .85rem; }
+.inst-info p { margin-bottom: .3rem; }
+.inst-info code { font-size: .8rem; background: rgba(13,43,26,.08); padding: .1rem .3rem; border-radius: 3px; }
+.nyhed-admin-liste { display: flex; flex-direction: column; gap: .5rem; }
+.nyhed-admin-kort { display: flex; align-items: center; gap: .5rem; justify-content: space-between; padding: .6rem .75rem; background: var(--bg); border-radius: var(--r-s); font-size: .85rem; }
+.nyhed-admin-kort strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mb1 { margin-bottom: .6rem; }
+
+/* ================================================================
+   DIVERSE HJÆLPEKLASSER
+   ================================================================ */
+/* SVG-ikon i om-sektionen */
+.om-ikon-svg { flex-shrink: 0; color: var(--g); }
+
+/* Meta-items i næste-arrangement boks */
+.nab-meta-item {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  font-size: .83rem;
+  color: rgba(245,240,230,.88);  /* Lysere på mørk baggrund — WCAG AA */
+  margin-bottom: .2rem;
+}
+.nab-meta-item svg { flex-shrink: 0; color: var(--g); }
+
+/* Meta-items i kalender-kort */
+.ak-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  font-size: .8rem;
+  color: var(--txt2);
+  margin-right: .6rem;
+  margin-bottom: .2rem;
+}
+.ak-meta-item svg { flex-shrink: 0; color: var(--p3); }
+
+/* "Information følger" label */
+.info-folger {
+  color: var(--muted) !important;
+  font-style: italic;
+}
+.info-folger svg { color: var(--muted); }
+
+/* Fremhævet næste arrangement i kompakt liste */
+.naest-fremhaevet {
+  background: rgba(184,151,58,.1);
+  border-left: 3px solid var(--g);
+  border-radius: 0 var(--r-s) var(--r-s) 0;
+  padding-left: .6rem;
+}
+
+/* ── Kompakt footer ───────────────────────────────────────────── */
+.side-footer {
+  margin-top: 2rem;
+  background: var(--p);
+  margin-left: -1rem;
+  margin-right: -1rem;
+  padding: 1.25rem 1rem;
+}
+.footer-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .9rem;
+  text-align: center;
+  max-width: 900px;
+  margin: 0 auto;
+}
+.footer-logo-blok {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .35rem;
+}
+.footer-logo-img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  filter: brightness(1.15);
+}
+.footer-klub-navn {
+  color: var(--g);
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.footer-info-blok {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .2rem;
+}
+.footer-info-blok a,
+.footer-info-blok span {
+  color: rgba(245,240,230,.65);
+  font-size: .75rem;
+  text-decoration: none;
+}
+.footer-info-blok a:hover { color: var(--cr); }
+.footer-sep { margin: 0 .4rem; opacity: .4; }
+.footer-credit-blok {
+  color: rgba(245,240,230,.4);
+  font-size: .68rem;
+}
+.footer-credit-blok a { color: rgba(245,240,230,.5); text-decoration: none; }
+.footer-credit-blok a:hover { color: var(--cr); }
+
+/* ================================================================
+   BREAKPOINT 640px — tablet lite
+   ================================================================ */
+@media (min-width: 640px) {
+  :root { --bar-h: 40px; }
+  /* max-width: 720px fjernet — forårsagede horisontalt overflow på iPad */
+  [class^="side-"] { padding: 1.5rem 2rem 3rem; }
+  .hero-wrap { height: 320px; max-height: 440px; }
+  .stats-bjaelke { max-width: 480px; margin: 0 auto 1.25rem; }
+  .forside-sek { padding: 1.5rem; }
+  .kontakt-grid { flex-direction: row; }
+  .kontakt-info-sek { flex: 0 0 50%; }
+  .kontakt-form-sek { flex: 1; }
+  .sponsor-fordele-grid { grid-template-columns: repeat(3, 1fr); }
+  .golf-arr-grid { display: grid; grid-template-columns: 1fr 1fr; }
+}
+
+/* ================================================================
+   BREAKPOINT 768px — iPad / tablet
+   ================================================================ */
+@media (min-width: 768px) {
+  /* Hero lidt højere */
+  .hero-wrap { height: 50vw; max-height: 480px; }
+  .hero-titel-serif { font-size: 3rem; }
+  .hero-tagline { font-size: 1.05rem; }
+  .hero-logo { width: 68px; height: 68px; }
+
+  /* Kalender: 2 kolonner */
+  .ak-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+
+  /* Forside: PC-grid begynder */
+  .forside-pc-grid {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 1.25rem;
+  }
+  .naest-arr-kolonne { flex: 0 0 54%; }
+  .kommende-kolonne { flex: 1; }
+
+  /* Footer vandret */
+  .footer-inner { flex-direction: row; justify-content: space-between; text-align: left; }
+  .footer-logo-blok { align-items: flex-start; }
+  .footer-info-blok { align-items: flex-start; }
+  .footer-credit-blok { text-align: right; }
+
+  /* Sponsor */
+  .sponsor-fordele-grid { grid-template-columns: repeat(4, 1fr); }
+}
+
+/* ================================================================
+   BREAKPOINT 1024px — PC / laptop
+   ================================================================ */
+@media (min-width: 1024px) {
+  /* ── Top-navigation vises, bottom-nav og info-bjælke skjules ── */
+  .top-nav { display: flex !important; }
+  .bot-nav, #bottom-nav { display: none !important; }
+  /* Info-bjælke og pladsen til den fjernes på PC (top-nav viser det) */
+  #info-bjaelke { display: none !important; }
+  #app-wrap { padding-bottom: 0; padding-top: 0; }
+
+  /* ── Indholdsbrede: 1200–1400px ── */
+  .app-wrap {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 0 2.5rem;
+  }
+  [class^="side-"] {
+    max-width: 100%;
+    padding: 2rem 0 4rem;
+  }
+
+  /* Hero: fuld indholdsbredde, større */
+  .hero-wrap {
+    height: 52vw;
+    max-height: 600px;
+    margin-left: -2.5rem;
+    margin-right: -2.5rem;
+    border-radius: 0;
+  }
+  .hero-wrap { margin-top: -2rem; }
+  .hero-titel-serif { font-size: clamp(2.8rem, 4vw, 3.8rem); }
+  .hero-tagline { font-size: 1.15rem; }
+  .hero-logo { width: 80px; height: 80px; }
+  .hero-content { padding-bottom: 3.5rem; }
+  .hero-cta-p, .hero-cta-s { font-size: .9rem; padding: .75rem 1.75rem; }
+
+  /* ── Forside: næste arr + kommende side om side ── */
+  .forside-pc-grid {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    gap: 2rem;
+    align-items: start;
+    margin-top: 2rem;
+  }
+  .naest-arr-kolonne { }
+  .kommende-kolonne { }
+  .forside-sek { padding: 2rem; }
+  .stats-bjaelke { max-width: 100%; }
+
+  /* ── Kalender: 3 kolonner ── */
+  .ak-grid { grid-template-columns: repeat(3, 1fr); gap: 1.25rem; }
+  .ak-kort { }
+
+  /* ── Footer vandret, kompakt ── */
+  .side-footer {
+    margin-left: -2.5rem;
+    margin-right: -2.5rem;
+    padding: 1.5rem 2.5rem;
+  }
+  .footer-inner {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    text-align: left;
+  }
+  .footer-logo-blok { flex-direction: row; align-items: center; gap: .75rem; }
+  .footer-info-blok { flex-direction: row; gap: 0; align-items: center; }
+  .footer-sep { margin: 0 .6rem; }
+  .footer-credit-blok { text-align: right; }
+
+  /* ── Admin ── */
+  .admin-tabs { gap: .5rem; }
+
+  /* ── Sponsor ── */
+  .sponsor-fordele-grid { grid-template-columns: repeat(4, 1fr); }
+
+  /* ── Golf ── */
+  .golf-arr-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* ================================================================
+   BREAKPOINT 1440px — stor PC / widescreen
+   ================================================================ */
+@media (min-width: 1440px) {
+  .app-wrap { max-width: 1400px; }
+  .hero-wrap { max-height: 680px; }
+  .hero-titel-serif { font-size: 4rem; }
+  .forside-pc-grid { gap: 2.5rem; }
+  .ak-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* ── Top-navigation (skjult på mobil, vist på PC) ──────────────── */
+.top-nav {
+  display: none;
+  background: var(--p);
+  border-bottom: 1px solid rgba(184,151,58,.25);
+  position: sticky;
+  top: 0;
+  z-index: 90;
+  padding: 0 2.5rem;
+}
+.top-nav-inner {
+  max-width: 1320px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  height: 60px;
+  gap: 0;
+}
+.top-nav-logo {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  margin-right: 2rem;
+  text-decoration: none;
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  cursor: pointer;
+}
+.top-nav-logo img { width: 36px; height: 36px; object-fit: contain; }
+.top-nav-logo span {
+  color: var(--g);
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.top-nav-links {
+  display: flex;
+  gap: 0;
+  flex: 1;
+}
+.tn-link {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .5rem 1rem;
+  color: rgba(245,240,230,.75);
+  font-size: .84rem;
+  font-weight: 600;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+  border: none;
+  background: none;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: color .15s, border-color .15s;
+}
+.tn-link:hover { color: var(--cr); }
+.tn-link.aktiv { color: var(--g); border-bottom-color: var(--g); }
+.tn-link svg { flex-shrink: 0; }
+
+/* ================================================================
+   OVERSIGT-MENU PANEL — v8.9.2 professionelt design
+   ================================================================ */
+.mm-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  background: rgba(13,43,26,.65);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  align-items: flex-end;
+  /* Slide-up animation */
+  opacity: 0;
+  transition: opacity .22s ease;
+}
+.mm-backdrop.aaben {
+  opacity: 1;
+}
+.mm-backdrop.aaben .mm-panel {
+  transform: translateY(0);
+}
+.mm-panel {
+  background: var(--p);
+  border-top: 2px solid var(--g);
+  border-radius: var(--r-m) var(--r-m) 0 0;
+  width: 100%;
+  max-height: 85vh;
+  overflow-y: auto;
+  transform: translateY(100%);
+  transition: transform .22s cubic-bezier(.4,0,.2,1);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem);
+}
+.mm-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.25rem .75rem;
+  border-bottom: 1px solid rgba(184,151,58,.2);
+}
+.mm-overskrift {
+  font-size: .68rem;
+  font-weight: 800;
+  letter-spacing: .14em;
+  color: var(--g);
+  text-transform: uppercase;
+}
+.mm-luk {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(245,240,230,.1);
+  color: var(--cr);
+  transition: background .15s;
+}
+.mm-luk:hover { background: rgba(245,240,230,.2); }
+.mm-liste {
+  display: flex;
+  flex-direction: column;
+  padding: .5rem 0;
+}
+.mm-punkt {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: .9rem 1.25rem;
+  background: none;
+  border: none;
+  color: var(--cr);
+  text-align: left;
+  text-decoration: none;
+  transition: background .12s;
+  -webkit-tap-highlight-color: transparent;
+  width: 100%;
+  cursor: pointer;
+}
+.mm-punkt:hover, .mm-punkt:active { background: rgba(245,240,230,.07); }
+.mm-ikon-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-s);
+  background: rgba(184,151,58,.15);
+  flex-shrink: 0;
+}
+.mm-ikon-wrap svg {
+  width: 20px;
+  height: 20px;
+  color: var(--g);
+}
+.mm-tekst {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: .1rem;
+  min-width: 0;
+}
+.mm-tekst strong {
+  font-size: .95rem;
+  font-weight: 700;
+  color: var(--cr);
+  line-height: 1.2;
+}
+.mm-tekst span {
+  font-size: .78rem;
+  color: rgba(245,240,230,.55);
+}
+.mm-pil {
+  width: 16px;
+  height: 16px;
+  color: rgba(245,240,230,.35);
+  flex-shrink: 0;
+}
+.mm-bund {
+  padding: .75rem 1.25rem .25rem;
+  border-top: 1px solid rgba(184,151,58,.12);
+}
+.mm-admin-knap {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  background: none;
+  border: none;
+  color: rgba(245,240,230,.35);
+  font-size: .75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color .15s;
+}
+.mm-admin-knap:hover { color: rgba(245,240,230,.65); }
+
+/* Forsideknapper - kompakt navigationspanel */
+.forside-genveje {
+  display: flex;
+  gap: .6rem;
+  margin: 1rem 0 1.25rem;
+}
+.forside-genvej {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .35rem;
+  padding: .75rem .5rem;
+  background: var(--card);
+  border-radius: var(--r-m);
+  box-shadow: var(--sh-s);
+  cursor: pointer;
+  transition: transform .12s, box-shadow .12s;
+  -webkit-tap-highlight-color: transparent;
+  min-width: 0;
+  border: 1.5px solid transparent;
+}
+.forside-genvej:hover, .forside-genvej:active {
+  transform: translateY(-1px);
+  box-shadow: var(--sh-m);
+  border-color: var(--g);
+}
+.forside-genvej-ikon {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-s);
+  background: rgba(13,43,26,.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.forside-genvej-ikon svg {
+  width: 18px;
+  height: 18px;
+  color: var(--p);
+}
+.forside-genvej span {
+  font-size: .72rem;
+  font-weight: 700;
+  color: var(--p);
+  text-align: center;
+  line-height: 1.2;
+  letter-spacing: .01em;
+}
+
+/* EK-Golf intro sektion */
+.golf-intro-sek { margin-bottom: 1.75rem; }
+.golf-intro-kort {
+  background: var(--p);
+  border-radius: var(--r-m);
+  padding: 1.5rem;
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  box-shadow: var(--sh-m);
+  color: var(--cr);
+}
+.golf-intro-ikon {
+  flex-shrink: 0;
+  width: 44px; height: 44px;
+  background: rgba(184,151,58,.18);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--g);
+}
+.golf-intro-ikon svg { width: 22px; height: 22px; }
+.golf-intro-tekst h2 { color: var(--g); font-size: 1.1rem; margin-bottom: .4rem; }
+.golf-intro-tekst p { font-size: .88rem; color: rgba(245,240,230,.85); margin-bottom: 1rem; line-height: 1.5; }
+.golf-intro-tekst .knap-p { display: inline-flex; align-items: center; gap: .5rem; }
+
+/* EK-Golf professionelle foto-kort — ny layout */
+.golf-foto-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 1fr;
+}
+.golf-foto-kort {
+  background: var(--card);
+  border-radius: var(--r-m);
+  overflow: hidden;
+  box-shadow: var(--sh-s);
+  border: 1px solid var(--bord);
+  display: flex;
+  gap: 0;
+}
+.golf-foto-ikon-wrap {
+  flex-shrink: 0;
+  width: 56px;
+  background: var(--p);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--g);
+}
+.golf-foto-ikon-wrap svg { width: 24px; height: 24px; }
+.golf-foto-indhold { padding: 1.1rem 1rem; flex: 1; min-width: 0; }
+.golf-foto-titel { font-size: .95rem; font-weight: 800; color: var(--p); margin-bottom: .3rem; }
+.golf-foto-besk { font-size: .83rem; color: var(--txt2); margin-bottom: .65rem; line-height: 1.4; }
+.golf-foto-inkl {
+  list-style: none; padding: 0; margin: 0 0 .9rem;
+  display: flex; flex-wrap: wrap; gap: .3rem .75rem;
+}
+.golf-foto-inkl li {
+  display: flex; align-items: center; gap: .3rem;
+  font-size: .78rem; color: var(--muted);
+}
+.golf-foto-inkl li svg { color: var(--g); flex-shrink: 0; }
+.golf-foto-cta {
+  display: inline-flex; align-items: center; gap: .4rem;
+  font-size: .82rem; padding: .45rem .85rem;
+}
+@media (min-width: 640px) {
+  .golf-foto-grid { grid-template-columns: 1fr 1fr; }
+  .golf-foto-ikon-wrap { width: 64px; }
+}
+@media (min-width: 1024px) {
+  .golf-foto-grid { grid-template-columns: 1fr 1fr 1fr; }
+}
+
+/* EK-Golf gammel grid (bibeholdt for kompatibilitet) */
+.golf-foto-kort-indhold {
+  padding: 1.1rem;
+  position: relative;
+  z-index: 1;
+}
+
+/* Fjern tomme mellemrum mellem overskrifter og indhold på undersider */
+.side-hd { margin-bottom: .9rem; }
+.side-hd h1 { margin-bottom: .15rem; }
+
+/* Kalender-kort: sikrer de aldrig klippes */
+.arr-kort {
+  overflow: visible;
+  min-width: 0;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+.ak-grid {
+  overflow: visible;
+}
+.ak-info {
+  overflow: hidden;
+  word-wrap: break-word;
+}
+.ak-titel {
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+/* Tilmelding — mere indbydende */
+.tilm-form-wrap {
+  background: var(--card);
+  border-radius: var(--r-m);
+  padding: 1.5rem 1.25rem;
+  margin-bottom: 1.5rem;
+  box-shadow: var(--sh-s);
+  border-top: 3px solid var(--g);
+}
+.tilm-hero {
+  background: linear-gradient(135deg, var(--p) 0%, var(--p2) 100%);
+  border-radius: var(--r-m);
+  padding: 1.5rem 1.25rem;
+  margin-bottom: 1.5rem;
+  color: var(--cr);
+  border-bottom: 3px solid var(--g);
+}
+.tilm-hero-inner {
+  display: flex; align-items: center; gap: 1rem;
+}
+.tilm-hero-ikon {
+  flex-shrink: 0;
+  width: 48px; height: 48px;
+  background: rgba(184,151,58,.2);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--g);
+}
+.tilm-hero-titel {
+  font-size: 1.3rem; font-weight: 800;
+  color: var(--cr); margin: 0 0 .25rem;
+  letter-spacing: .02em;
+}
+.tilm-hero-sub {
+  font-size: .84rem; color: rgba(245,240,230,.75);
+  margin: 0; line-height: 1.4;
+}
+
+/* Info-bjælke: positionering defineret ved toppen af filen */
+
+/* ================================================================
+   ph-hero — kompakt billedbanner på undersider (v8.9.8)
+   ================================================================ */
+.ph-hero {
+  position: relative;
+  width: calc(100% + 2rem);
+  margin-left: -1rem;
+  margin-right: -1rem;
+  height: 140px;
+  background-size: cover;
+  background-position: center;
+  overflow: hidden;
+  border-radius: 0;
+  margin-bottom: 1.5rem;
+}
+.ph-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgba(13,43,26,.45) 0%, rgba(13,43,26,.7) 100%);
+}
+.ph-hero-indhold {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: .9rem 1.1rem;
+}
+.ph-hero-indhold h1 {
+  color: #fff;
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: -.01em;
+  margin: 0 0 .15rem;
+  line-height: 1.2;
+  text-shadow: 0 1px 4px rgba(0,0,0,.4);
+}
+.ph-hero-indhold p {
+  color: rgba(245,240,230,.85);
+  font-size: .78rem;
+  margin: 0;
+  line-height: 1.3;
+  text-shadow: 0 1px 3px rgba(0,0,0,.35);
+}
+
+@media (min-width: 768px) {
+  .ph-hero { height: 180px; }
+  .ph-hero-indhold h1 { font-size: 1.6rem; }
+  .ph-hero-indhold p { font-size: .86rem; }
+}
+@media (min-width: 1024px) {
+  .ph-hero {
+    width: calc(100% + 5rem);
+    margin-left: -2.5rem;
+    margin-right: -2.5rem;
+    height: 220px;
+  }
+  .ph-hero-indhold h1 { font-size: 2rem; }
+  .ph-hero-indhold p { font-size: .92rem; }
+  .ph-hero-indhold { padding: 1.25rem 2.5rem; }
+}
+
+/* ================================================================
+   PC layout forbedringer — logo, kalender, side-padding (v8.9.8)
+   ================================================================ */
+
+/* Logo uden hvid kasse i topmenuen */
+.top-nav-logo {
+  background: none !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  cursor: pointer;
+}
+.top-nav-logo img {
+  filter: drop-shadow(0 1px 3px rgba(0,0,0,.5));
+  height: 40px;
+  width: auto;
+}
+
+@media (min-width: 1024px) {
+  /* Side-padding på PC */
+  [class^="side-"] { padding: 0 2.5rem 2rem; }
+
+  /* Kalender: 2-kolonne grid på PC */
+  .ak-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1.25rem;
+  }
+
+  /* Fjern .side-hd sandfarvede baggrund — bruges ikke mere med ph-hero */
+  .side-hd { display: none; }
+}
+
+/* ================================================================
+   iPad overflow fix — ingen horisontal scroll (v8.9.8)
+   ================================================================ */
+@media (min-width: 768px) and (max-width: 1023px) {
+  [class^="side-"] {
+    padding: 0 1.25rem 2rem;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  .ak-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1rem;
+  }
+  .arr-kort { max-width: 100%; }
+  .ak-info h2.ak-titel {
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-break: break-word;
+  }
+}
+
+/* Generel overflow-beskyttelse */
+.app-indhold { overflow-x: hidden; max-width: 100%; }
+
+/* ================================================================
+   PREMIUM EDITION — v9.0.0
+   Golden Wave · Erhvervsnetværk · Tour Calendar · Dark Headers
+   ================================================================ */
+
+/* ── GULD-BØLGE — elegant overgang efter hero ─────────────────── */
+.hero-gold-wave {
+  position: relative;
+  height: 60px;
+  margin: -2px 0 0;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.hero-gold-wave svg {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+@media (min-width: 768px) {
+  .hero-gold-wave { height: 80px; }
+}
+@media (min-width: 1024px) {
+  .hero-gold-wave {
+    margin-left: -2.5rem;
+    margin-right: -2.5rem;
+    width: calc(100% + 5rem);
+    height: 100px;
+  }
+}
+
+/* ── ERHVERVSNETVÆRK — mørkegrøn premium sektion ─────────────── */
+.ek-net-sek {
+  background: var(--p);
+  border-radius: var(--r-m);
+  padding: 2rem 1.5rem;
+  margin: 0 0 1.5rem;
+  position: relative;
+  overflow: hidden;
+}
+/* Subtil gulddekorations-linje øverst */
+.ek-net-sek::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent 0%, var(--g) 30%, var(--g2) 70%, transparent 100%);
+}
+.ek-net-indre {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  align-items: center;
+}
+@media (min-width: 640px) {
+  .ek-net-indre {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 2rem;
+  }
+}
+/* Cirkulært billede med guldkant */
+.ek-net-foto-wrap {
+  flex-shrink: 0;
+  position: relative;
+}
+.ek-net-foto {
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid var(--g);
+  box-shadow: 0 0 0 6px rgba(184,151,58,.18), 0 8px 24px rgba(0,0,0,.35);
+  display: block;
+}
+@media (min-width: 640px) {
+  .ek-net-foto { width: 130px; height: 130px; }
+}
+/* Cinematic corner dekorationer */
+.ek-net-corner {
+  position: absolute;
+  width: 18px; height: 18px;
+  pointer-events: none;
+}
+.ek-net-corner.tl { top: -4px; left: -4px; border-top: 2px solid var(--g); border-left: 2px solid var(--g); }
+.ek-net-corner.tr { top: -4px; right: -4px; border-top: 2px solid var(--g); border-right: 2px solid var(--g); }
+.ek-net-corner.bl { bottom: -4px; left: -4px; border-bottom: 2px solid var(--g); border-left: 2px solid var(--g); }
+.ek-net-corner.br { bottom: -4px; right: -4px; border-bottom: 2px solid var(--g); border-right: 2px solid var(--g); }
+
+/* Tekst-kolonne */
+.ek-net-tekst {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+@media (min-width: 640px) {
+  .ek-net-tekst { text-align: left; }
+}
+.ek-net-eyebrow {
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .18em;
+  color: var(--g);
+  text-transform: uppercase;
+  margin-bottom: .6rem;
+  opacity: .9;
+}
+.ek-net-h {
+  font-family: Georgia, 'Palatino Linotype', serif;
+  color: var(--cr);
+  font-size: clamp(1.4rem, 4vw, 2rem);
+  font-weight: 700;
+  line-height: 1.1;
+  margin-bottom: .75rem;
+}
+/* Champagneguld fremhævning */
+.ek-net-h .guld { color: var(--g); }
+.ek-net-sub {
+  color: rgba(245,240,230,.75);
+  font-size: .95rem;
+  line-height: 1.6;
+  margin-bottom: 1.25rem;
+  font-style: italic;
+}
+/* Virksomhedsgrid i netværks-sektion */
+.ek-net-virk-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-top: 1rem;
+}
+.ek-net-virk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  background: rgba(184,151,58,.12);
+  border: 1px solid rgba(184,151,58,.3);
+  color: var(--cr);
+  font-size: .78rem;
+  font-weight: 600;
+  padding: .3rem .7rem;
+  border-radius: 2rem;
+  letter-spacing: .02em;
+}
+.ek-net-virk-chip::before {
+  content: '';
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--g);
+  flex-shrink: 0;
+}
+.ek-net-virk-alle {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  color: var(--g);
+  font-size: .84rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  margin-top: 1rem;
+  cursor: pointer;
+  background: none;
+  border: none;
+  padding: 0;
+  text-decoration: none;
+}
+.ek-net-virk-alle:hover { color: var(--g2); }
+
+/* Virksomheds-modal overlay */
+.ek-virk-modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 250;
+  background: rgba(13,43,26,.8);
+  backdrop-filter: blur(4px);
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.ek-virk-modal.aaben { display: flex; }
+.ek-virk-modal-indre {
+  background: var(--p);
+  border: 1px solid rgba(184,151,58,.4);
+  border-radius: var(--r-l);
+  width: 100%;
+  max-width: 500px;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 1.5rem;
+  box-shadow: 0 20px 60px rgba(0,0,0,.5);
+}
+.ek-virk-modal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid rgba(184,151,58,.2);
+  padding-bottom: .75rem;
+}
+.ek-virk-modal-top h2 { color: var(--g); font-size: 1rem; }
+.ek-virk-modal-luk {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  background: rgba(245,240,230,.1);
+  color: var(--cr);
+  display: flex; align-items: center; justify-content: center;
+  border: none; cursor: pointer;
+}
+.ek-virk-liste {
+  display: flex;
+  flex-direction: column;
+  gap: .6rem;
+}
+.ek-virk-kort {
+  background: rgba(245,240,230,.06);
+  border: 1px solid rgba(184,151,58,.2);
+  border-radius: var(--r-s);
+  padding: .9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: .2rem;
+}
+.ek-virk-kort strong { color: var(--cr); font-size: .92rem; }
+.ek-virk-kort span { color: rgba(245,240,230,.55); font-size: .78rem; }
+
+/* ── DP WORLD TOUR KALENDER — premium event rækker ───────────── */
+.tour-kal {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.tour-kal-aaret {
+  font-size: .68rem;
+  font-weight: 800;
+  letter-spacing: .15em;
+  color: var(--g);
+  text-transform: uppercase;
+  padding: .9rem 0 .5rem;
+  border-bottom: 1px solid rgba(184,151,58,.2);
+  margin-bottom: .3rem;
+}
+.tour-arr {
+  display: flex;
+  align-items: center;
+  gap: .9rem;
+  padding: .75rem 0;
+  border-bottom: 1px solid rgba(184,151,58,.08);
+  cursor: pointer;
+  transition: background .12s;
+  position: relative;
+}
+.tour-arr:hover { background: rgba(184,151,58,.04); margin: 0 -.5rem; padding-left: .5rem; padding-right: .5rem; border-radius: var(--r-s); }
+.tour-arr.naest {
+  background: rgba(184,151,58,.07);
+  border-left: 3px solid var(--g);
+  padding-left: .75rem;
+  margin-left: -1rem;
+  padding-right: .5rem;
+  border-radius: 0 var(--r-s) var(--r-s) 0;
+}
+.tour-arr.afholdt { opacity: .5; }
+
+/* Dato-søjle */
+.tour-dato-blok {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 42px;
+  flex-shrink: 0;
+}
+.tour-dato-dag {
+  font-size: 1.3rem;
+  font-weight: 900;
+  color: var(--p);
+  line-height: 1;
+}
+.tour-dato-mdr {
+  font-size: .6rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--muted);
+  letter-spacing: .06em;
+}
+.tour-arr.naest .tour-dato-dag { color: var(--g); }
+
+/* Typebadge til venstre for titel */
+.tour-type-stripe {
+  width: 3px;
+  height: 36px;
+  border-radius: 2px;
+  background: var(--muted);
+  flex-shrink: 0;
+}
+.tour-type-stripe.golf { background: var(--g); }
+.tour-type-stripe.netvaerk { background: var(--p3); }
+.tour-type-stripe.companyday { background: #8b6914; }
+
+/* Info-kolonne */
+.tour-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tour-titel {
+  font-size: .93rem;
+  font-weight: 700;
+  color: var(--p);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tour-arr.naest .tour-titel { color: var(--p); font-size: 1rem; }
+.tour-sted {
+  font-size: .75rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tour-pil {
+  width: 16px; height: 16px;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.tour-arr.naest .tour-pil { color: var(--g); }
+
+/* Nedtællings-badge */
+.tour-ned-badge {
+  background: var(--g);
+  color: var(--p);
+  font-size: .65rem;
+  font-weight: 800;
+  padding: .15rem .5rem;
+  border-radius: 2rem;
+  letter-spacing: .04em;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* ── MØRKEGRØNNE UNDERSIDEHEADERS — erstatning for ph-hero ───── */
+.prem-hero {
+  position: relative;
+  margin: 0 -1rem 1.5rem;
+  padding: 1.25rem 1.5rem 1.5rem;
+  background: linear-gradient(135deg, var(--p) 0%, var(--p2) 60%, var(--p3) 100%);
+  overflow: hidden;
+}
+/* Diskret bølge-dekoraion i bunden */
+.prem-hero::after {
+  content: '';
+  position: absolute;
+  bottom: -1px; left: 0; right: 0;
+  height: 28px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 28' preserveAspectRatio='none'%3E%3Cpath d='M0,0 C360,28 1080,28 1440,0 L1440,28 L0,28 Z' fill='%23f7f4ee'/%3E%3C/svg%3E") no-repeat bottom center / 100% 100%;
+}
+/* Guld-accent linje øverst */
+.prem-hero::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--g) 20%, var(--g2) 50%, var(--g) 80%, transparent);
+}
+.prem-hero-eyebrow {
+  font-size: .64rem;
+  font-weight: 700;
+  letter-spacing: .18em;
+  color: var(--g);
+  text-transform: uppercase;
+  margin-bottom: .4rem;
+  opacity: .9;
+}
+.prem-hero h1 {
+  color: #fff;
+  font-size: clamp(1.3rem, 5vw, 1.8rem);
+  font-weight: 800;
+  letter-spacing: -.01em;
+  margin: 0 0 .3rem;
+  line-height: 1.15;
+  text-shadow: 0 1px 4px rgba(0,0,0,.3);
+}
+.prem-hero p {
+  color: rgba(245,240,230,.8);
+  font-size: .82rem;
+  margin: 0;
+  line-height: 1.4;
+}
+/* Gulddekorationsdetalje — åbent hjørne */
+.prem-hero-corner {
+  position: absolute;
+  top: 12px; right: 16px;
+  width: 24px; height: 24px;
+  pointer-events: none;
+  opacity: .6;
+}
+.prem-hero-corner::before {
+  content: '';
+  position: absolute;
+  top: 0; right: 0;
+  width: 100%; height: 2px;
+  background: var(--g);
+}
+.prem-hero-corner::after {
+  content: '';
+  position: absolute;
+  top: 0; right: 0;
+  width: 2px; height: 100%;
+  background: var(--g);
+}
+
+@media (min-width: 640px) {
+  .prem-hero { padding: 1.5rem 2rem 2rem; margin: 0 -2rem 1.75rem; }
+  .prem-hero h1 { font-size: 2rem; }
+}
+@media (min-width: 1024px) {
+  .prem-hero {
+    margin: 0 -2.5rem 2rem;
+    padding: 2rem 2.5rem 2.5rem;
+  }
+  .prem-hero h1 { font-size: 2.5rem; }
+  .prem-hero::after {
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 40' preserveAspectRatio='none'%3E%3Cpath d='M0,0 C360,40 1080,40 1440,0 L1440,40 L0,40 Z' fill='%23f7f4ee'/%3E%3C/svg%3E") no-repeat bottom center / 100% 100%;
+    height: 40px;
+  }
+}
+
+/* ── POP-UP PREMIUM — mørkegrøn med guldkant ─────────────────── */
+.popup-prem {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 220;
+  background: rgba(13,43,26,.75);
+  backdrop-filter: blur(4px);
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.popup-prem.vis { display: flex; }
+.popup-prem-kort {
+  background: var(--p);
+  border: 1.5px solid var(--g);
+  border-radius: var(--r-l);
+  width: 100%;
+  max-width: 420px;
+  padding: 1.75rem 1.5rem;
+  box-shadow: 0 20px 50px rgba(0,0,0,.45), inset 0 1px 0 rgba(184,151,58,.2);
+  position: relative;
+}
+.popup-prem-luk {
+  position: absolute;
+  top: .75rem; right: .75rem;
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  background: rgba(245,240,230,.1);
+  color: var(--cr);
+  border: none;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  transition: background .15s;
+}
+.popup-prem-luk:hover { background: rgba(245,240,230,.2); }
+.popup-prem-ikon {
+  width: 48px; height: 48px;
+  border-radius: 50%;
+  background: rgba(184,151,58,.18);
+  border: 1px solid rgba(184,151,58,.4);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--g);
+  margin: 0 auto 1rem;
+}
+.popup-prem-ikon svg { width: 24px; height: 24px; }
+.popup-prem-titel {
+  color: var(--g);
+  font-size: 1.1rem;
+  font-weight: 800;
+  text-align: center;
+  margin-bottom: .4rem;
+  letter-spacing: .02em;
+}
+.popup-prem-tekst {
+  color: rgba(245,240,230,.8);
+  font-size: .9rem;
+  text-align: center;
+  line-height: 1.6;
+  margin-bottom: 1.25rem;
+}
+.popup-prem-cta {
+  display: flex;
+  gap: .6rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* ── ANIMATED LOWER THIRD — diskret introductionstekst ────────── */
+.lower-third {
+  position: fixed;
+  left: 0; right: 0;
+  /* Sidder over info-bjælken */
+  bottom: calc(var(--nav-h) + var(--bar-h) + var(--safe-bottom) + 4px);
+  z-index: 93;
+  pointer-events: none;
+  display: none; /* Vises via JS */
+}
+.lower-third.vis {
+  display: block;
+  animation: lowerIn .5s ease forwards;
+}
+.lower-third.skjul {
+  animation: lowerOut .4s ease forwards;
+}
+@keyframes lowerIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes lowerOut {
+  from { opacity: 1; transform: translateY(0); }
+  to   { opacity: 0; transform: translateY(8px); }
+}
+.lt-indre {
+  display: inline-flex;
+  align-items: center;
+  gap: .6rem;
+  background: rgba(13,43,26,.92);
+  border-left: 3px solid var(--g);
+  border-top: 1px solid rgba(184,151,58,.3);
+  border-bottom: 1px solid rgba(184,151,58,.3);
+  backdrop-filter: blur(6px);
+  padding: .5rem .9rem .5rem .75rem;
+  max-width: calc(100vw - 2rem);
+  margin: 0 1rem;
+}
+.lt-label {
+  font-size: .6rem;
+  font-weight: 800;
+  letter-spacing: .15em;
+  color: var(--g);
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+.lt-sep {
+  width: 1px; height: 18px;
+  background: rgba(184,151,58,.3);
+  flex-shrink: 0;
+}
+.lt-titel {
+  font-size: .78rem;
+  font-weight: 700;
+  color: var(--cr);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lt-dato {
+  font-size: .72rem;
+  color: rgba(245,240,230,.6);
+  flex-shrink: 0;
+}
+@media (min-width: 1024px) {
+  .lower-third { display: none !important; } /* Skjult på PC — info i topnav */
+}
+
+/* ── KOMPAKT FORSIDE — reducer tomme mellemrum ───────────────── */
+/* Hero → wave → næste arrangement: tæt flow uden luft */
+.forside-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+/* Miniimer margin under hero */
+.hero-wrap + .hero-gold-wave { margin-top: -4px; }
+
+/* Statsbjælke — kompakt */
+.stats-bjaelke {
+  margin-top: .75rem;
+  margin-bottom: .75rem;
+}
+
+/* Næste arrangement: reducer topmargin */
+.naest-arr-banner {
+  margin-top: .75rem;
+  margin-bottom: .75rem;
+}
+
+/* Kommende arrangementer sek */
+.kommende-sek { margin-top: 0; }
+
+/* ── COMPANY DAY PREMIUM — sælgende layout ───────────────────── */
+.cd-hero-sek {
+  position: relative;
+  background: linear-gradient(135deg, var(--p) 0%, var(--p2) 100%);
+  border-radius: var(--r-m);
+  padding: 1.75rem 1.5rem;
+  margin-bottom: 1.25rem;
+  overflow: hidden;
+}
+/* Åbne guldhjørner */
+.cd-corner-tl, .cd-corner-br {
+  position: absolute;
+  width: 28px; height: 28px;
+  pointer-events: none;
+}
+.cd-corner-tl { top: 10px; left: 10px; border-top: 2px solid var(--g); border-left: 2px solid var(--g); }
+.cd-corner-br { bottom: 10px; right: 10px; border-bottom: 2px solid var(--g); border-right: 2px solid var(--g); }
+.cd-eyebrow {
+  font-size: .64rem;
+  font-weight: 700;
+  letter-spacing: .18em;
+  color: var(--g);
+  text-transform: uppercase;
+  margin-bottom: .5rem;
+}
+.cd-hero-h {
+  color: var(--cr);
+  font-family: Georgia, serif;
+  font-size: clamp(1.2rem, 4vw, 1.8rem);
+  font-weight: 700;
+  margin-bottom: .6rem;
+  line-height: 1.15;
+}
+.cd-hero-sub {
+  color: rgba(245,240,230,.75);
+  font-size: .9rem;
+  line-height: 1.6;
+  margin-bottom: 1.25rem;
+}
+.cd-fordele-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .75rem;
+  margin-bottom: 1.25rem;
+}
+.cd-fordel {
+  background: var(--card);
+  border-radius: var(--r-s);
+  padding: .9rem;
+  display: flex;
+  flex-direction: column;
+  gap: .3rem;
+  box-shadow: var(--sh-s);
+}
+.cd-fordel-ikon {
+  width: 32px; height: 32px;
+  border-radius: var(--r-s);
+  background: rgba(13,43,26,.08);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--p3);
+}
+.cd-fordel strong { font-size: .85rem; color: var(--p); }
+.cd-fordel span { font-size: .75rem; color: var(--muted); }
+@media (min-width: 640px) {
+  .cd-fordele-grid { grid-template-columns: repeat(4, 1fr); }
+}
+
+/* ── SELECTIVE COLOR TYPOGRAPHY ──────────────────────────────── */
+.scl-gold { color: var(--g) !important; }
+.scl-cream { color: var(--cr) !important; }
+.scl-grn   { color: var(--p3) !important; }
+
+/* ── 3D LAYERED CARD ─────────────────────────────────────────── */
+.layered-kort {
+  background: var(--card);
+  border-radius: var(--r-m);
+  padding: 1.25rem;
+  box-shadow:
+    0 1px 2px rgba(13,43,26,.06),
+    0 4px 12px rgba(13,43,26,.10),
+    0 12px 32px rgba(13,43,26,.08);
+  border: 1px solid rgba(184,151,58,.12);
+  transition: box-shadow .2s, transform .2s;
+}
+.layered-kort:hover {
+  box-shadow:
+    0 2px 4px rgba(13,43,26,.08),
+    0 8px 24px rgba(13,43,26,.14),
+    0 20px 48px rgba(13,43,26,.10);
+  transform: translateY(-2px);
+}
+
+/* ================================================================
+   PREMIUM EDITION v9.0.0 — Supplementary CSS
+   (Aliases + new classes for Tour calendar, Erhvervsnetværk,
+    prem-hero deko, Lower Third extras, gold typography)
+   ================================================================ */
+
+/* ── Guld-tekst hjælpeklasse ─────────────────────────────────── */
+.guld-tekst { color: var(--g); }
+
+/* ── prem-hero dekorativt element ───────────────────────────── */
+.prem-hero-deko {
+  position: absolute;
+  top: 0; right: 0;
+  width: 120px; height: 120px;
+  background: radial-gradient(circle at top right, rgba(184,151,58,.12), transparent 70%);
+  pointer-events: none;
+}
+
+/* ── Tour kalender header ─────────────────────────────────────── */
+.tour-kal-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: .75rem 0 .4rem;
+  border-bottom: 1px solid rgba(184,151,58,.2);
+  margin-bottom: .2rem;
+}
+.tour-kal-sæson {
+  font-size: .68rem;
+  font-weight: 800;
+  letter-spacing: .15em;
+  color: var(--g);
+  text-transform: uppercase;
+}
+.tour-kal-antal {
+  font-size: .72rem;
+  color: var(--muted);
+}
+
+/* ── Tour arr — aliaser på ny navngivning ─────────────────────── */
+.tour-dato-boks {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 42px;
+  flex-shrink: 0;
+}
+/* tour-dato-dag og tour-dato-mdr allerede defineret */
+
+.tour-arr-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.tour-arr-type {
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--g);
+  margin-bottom: .1rem;
+}
+.tour-arr-titel {
+  font-size: .93rem;
+  font-weight: 700;
+  color: var(--p);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 0;
+}
+.tour-arr.naest .tour-arr-titel { color: var(--p); font-size: 1rem; }
+.tour-arr-sted {
+  font-size: .75rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tour-arr-højre {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  flex-shrink: 0;
+}
+.tour-arr-pil {
+  width: 16px; height: 16px;
+  color: var(--muted);
+  flex-shrink: 0;
+  transition: transform .15s;
+}
+.tour-arr.valgt .tour-arr-pil { transform: rotate(180deg); color: var(--g); }
+.tour-arr.naest .tour-arr-pil { color: var(--g); }
+.tour-tilmeldt-mark {
+  font-size: .75rem;
+  color: #3fa96a;
+  font-weight: 800;
+}
+
+/* ── Tour arrangement detalje (accordion) ────────────────────── */
+.tour-arr-detalje {
+  padding: .75rem 0 .75rem 1rem;
+  border-bottom: 1px solid rgba(184,151,58,.12);
+  background: rgba(184,151,58,.03);
+  border-left: 2px solid rgba(184,151,58,.2);
+  margin-left: .5rem;
+  border-radius: 0 0 var(--r-s) var(--r-s);
+  animation: fadeDown .15s ease;
+}
+@keyframes fadeDown {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.tour-det-besk {
+  font-size: .88rem;
+  color: var(--tekst);
+  line-height: 1.55;
+  margin: 0 0 .75rem;
+}
+.tour-det-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem .8rem;
+  margin-bottom: .75rem;
+}
+.tour-det-item {
+  display: flex;
+  align-items: center;
+  gap: .3rem;
+  font-size: .78rem;
+  color: var(--muted);
+}
+.tour-det-knapper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  align-items: center;
+}
+
+/* ── Erhvervsnetværk layout ──────────────────────────────────── */
+.ek-net-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+}
+.ek-net-p {
+  font-size: .88rem;
+  color: rgba(255,255,255,.75);
+  margin: .4rem 0 .75rem;
+  line-height: 1.5;
+}
+.ek-net-virk-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+}
+
+/* ── Lower Third — ekstra elementer ─────────────────────────── */
+.lt-stripe {
+  width: 3px;
+  min-height: 100%;
+  background: var(--g);
+  flex-shrink: 0;
+  border-radius: 2px 0 0 2px;
+  align-self: stretch;
+}
+.lt-luk {
+  background: none;
+  border: none;
+  color: rgba(255,255,255,.6);
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 0 .5rem;
+  cursor: pointer;
+  flex-shrink: 0;
+  align-self: center;
+}
+.lt-luk:hover { color: var(--g); }
+.lower-third { transition: opacity .5s; }
