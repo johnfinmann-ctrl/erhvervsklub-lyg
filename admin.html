@@ -4,161 +4,864 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <title>Admin — LYG Erhvervsklub</title>
+  <title>Administration — LYG Erhvervsklub</title>
   <style>
     :root {
-      --p:#0d2b1a; --p2:#163d25; --g:#b8973a; --g2:#d4b05a;
-      --cr:#f5f0e6; --txt:#1a2e1f; --txt2:#3d5245; --muted:#647a6b;
+      --p:#0d2b1a; --p2:#163d25; --p3:#1e5230;
+      --g:#b8973a; --g2:#d4b05a;
+      --cr:#f5f0e6; --cr2:#ede6d4;
+      --txt:#1a2e1f; --txt2:#3d5245; --muted:#647a6b;
       --ok:#1a7340; --err:#c0392b;
+      --r:.6rem;
     }
     *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
     body{
       font-family:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',system-ui,sans-serif;
-      font-size:16px;line-height:1.6;color:var(--txt);
-      background:#f7f4ee;min-height:100dvh;
+      font-size:15px;line-height:1.5;color:var(--txt);
+      background:var(--cr);min-height:100dvh;
     }
-    .hd{
+
+    /* ── HEADER ── */
+    .admin-hdr{
       background:var(--p);border-bottom:2px solid var(--g);
-      padding:1rem 1.5rem;display:flex;align-items:center;gap:1rem;
+      padding:.8rem 1.25rem;display:flex;align-items:center;
+      gap:1rem;position:sticky;top:0;z-index:100;
     }
-    .hd img{width:40px;height:40px;border-radius:50%;border:2px solid var(--g);}
-    .hd h1{color:var(--g);font-size:1.1rem;font-weight:800;letter-spacing:.04em;}
-    .hd span{color:rgba(245,240,230,.6);font-size:.8rem;}
+    .admin-hdr-logo{width:36px;height:36px;border-radius:50%;border:1.5px solid var(--g);}
+    .admin-hdr-titel{color:var(--g);font-size:1rem;font-weight:800;letter-spacing:.04em;}
+    .admin-hdr-sub{color:rgba(245,240,230,.5);font-size:.75rem;}
+    .admin-hdr-spc{flex:1;}
+    .admin-hdr-bruger{color:rgba(245,240,230,.7);font-size:.78rem;text-align:right;}
 
-    .wrap{max-width:520px;margin:0 auto;padding:2rem 1rem;}
+    /* ── NAVIGATION TABS ── */
+    .admin-nav{
+      background:#fff;border-bottom:1px solid rgba(13,43,26,.1);
+      display:flex;overflow-x:auto;gap:0;padding:0 1rem;
+    }
+    .admin-nav::-webkit-scrollbar{height:0;}
+    .anav-tab{
+      flex-shrink:0;padding:.8rem 1rem;font-size:.85rem;font-weight:600;
+      color:var(--muted);border:none;background:none;cursor:pointer;
+      border-bottom:2px solid transparent;white-space:nowrap;
+      transition:color .15s,border-color .15s;
+    }
+    .anav-tab.active{color:var(--p);border-bottom-color:var(--g);}
+    .anav-tab:hover:not(.active){color:var(--p2);}
 
+    /* ── PANELS ── */
+    .admin-panel{display:none;padding:1.25rem;max-width:1100px;margin:0 auto;}
+    .admin-panel.active{display:block;}
+
+    /* ── SEKTIONSKORT ── */
+    .a-kort{
+      background:#fff;border-radius:var(--r);
+      box-shadow:0 1px 8px rgba(13,43,26,.07);
+      padding:1.25rem;margin-bottom:1rem;
+    }
+    .a-kort-h{
+      font-size:.95rem;font-weight:800;color:var(--p);
+      margin-bottom:.85rem;display:flex;align-items:center;gap:.5rem;
+    }
+    .a-kort-h svg{width:18px;height:18px;stroke:var(--g);flex-shrink:0;}
+
+    /* ── STATISTIK BADGES ── */
+    .stat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:.65rem;margin-bottom:1rem;}
+    .stat-kort{
+      background:var(--cr2);border-radius:.5rem;padding:.85rem;
+      border-left:3px solid var(--g);
+    }
+    .stat-tal{font-size:1.6rem;font-weight:800;color:var(--p);line-height:1;}
+    .stat-label{font-size:.75rem;color:var(--muted);margin-top:.25rem;}
+
+    /* ── ARRANGEMENT OVERSIGT ── */
+    .arr-oversigt{display:grid;gap:.6rem;}
+    .arr-rad{
+      background:#fff;border-radius:var(--r);
+      border:1px solid rgba(13,43,26,.08);
+      padding:.85rem 1rem;cursor:pointer;
+      transition:border-color .15s,box-shadow .15s;
+      display:grid;
+      grid-template-columns:90px 1fr auto;
+      align-items:center;gap:.75rem;
+    }
+    .arr-rad:hover{border-color:var(--g);box-shadow:0 2px 8px rgba(184,151,58,.15);}
+    .arr-rad.aktiv-rad{border-color:var(--g);background:rgba(184,151,58,.04);}
+    .arr-rad-dato{font-size:.78rem;font-weight:700;color:var(--g);}
+    .arr-rad-titel{font-weight:700;color:var(--p);font-size:.9rem;}
+    .arr-rad-meta{font-size:.75rem;color:var(--muted);}
+    .arr-rad-badges{display:flex;gap:.4rem;flex-wrap:wrap;justify-content:flex-end;}
+    .badge{
+      display:inline-flex;align-items:center;gap:.25rem;
+      font-size:.7rem;font-weight:700;padding:.18rem .5rem;border-radius:20px;
+    }
+    .badge-groen{background:rgba(26,115,64,.12);color:#1a7340;border:1px solid rgba(26,115,64,.2);}
+    .badge-gul{background:rgba(184,151,58,.12);color:#8a6e1a;border:1px solid rgba(184,151,58,.25);}
+    .badge-roed{background:rgba(192,57,43,.1);color:#c0392b;border:1px solid rgba(192,57,43,.2);}
+    .badge-graa{background:rgba(13,43,26,.07);color:var(--muted);border:1px solid rgba(13,43,26,.12);}
+
+    /* ── DELTAGERTABEL ── */
+    .deltager-panel{
+      margin-top:.75rem;background:var(--cr);border-radius:.5rem;
+      padding:1rem;display:none;
+    }
+    .deltager-panel.aaben{display:block;}
+    .dtabel{width:100%;border-collapse:collapse;font-size:.82rem;}
+    .dtabel th{
+      background:var(--p);color:var(--g);
+      padding:.4rem .6rem;text-align:left;
+      font-size:.72rem;letter-spacing:.04em;text-transform:uppercase;
+    }
+    .dtabel td{
+      padding:.4rem .6rem;border-bottom:1px solid rgba(13,43,26,.06);
+      color:var(--txt);vertical-align:middle;
+    }
+    .dtabel tr:hover td{background:rgba(13,43,26,.02);}
+    .dtabel .venteliste-rad td{opacity:.6;}
+    .dtabel .venteliste-rad td:first-child::before{content:'🕐 ';}
+    .dtabel .afmeldt-rad td{opacity:.4;text-decoration:line-through;}
+
+    /* ── SØGEBOKS ── */
+    .soeg-wrap{
+      display:flex;gap:.5rem;align-items:center;
+      flex-wrap:wrap;margin-bottom:.75rem;
+    }
+    .soeg-felt{
+      flex:1;min-width:200px;padding:.5rem .75rem;border-radius:.4rem;
+      border:1px solid rgba(13,43,26,.2);font-size:.85rem;
+      background:#fff;color:var(--txt);
+    }
+    .soeg-felt:focus{outline:none;border-color:var(--g);box-shadow:0 0 0 2px rgba(184,151,58,.2);}
+
+    /* ── KNAPPER ── */
+    .knap-p{
+      display:inline-flex;align-items:center;gap:.35rem;
+      background:var(--g);color:var(--p);font-weight:800;font-size:.85rem;
+      padding:.55rem 1.1rem;border-radius:.4rem;border:none;cursor:pointer;
+      text-decoration:none;white-space:nowrap;
+    }
+    .knap-p:hover{background:var(--g2);}
+    .knap-sek{
+      display:inline-flex;align-items:center;gap:.35rem;
+      background:transparent;color:var(--p);font-weight:700;font-size:.82rem;
+      padding:.5rem 1rem;border-radius:.4rem;border:1.5px solid rgba(13,43,26,.25);
+      cursor:pointer;white-space:nowrap;
+    }
+    .knap-sek:hover{background:rgba(13,43,26,.05);}
+    .knap-roed{
+      display:inline-flex;align-items:center;gap:.35rem;
+      background:transparent;color:#c0392b;font-weight:700;font-size:.78rem;
+      padding:.35rem .7rem;border-radius:.35rem;border:1px solid rgba(192,57,43,.3);
+      cursor:pointer;white-space:nowrap;
+    }
+    .knap-roed:hover{background:rgba(192,57,43,.06);}
+    .knap-sm{padding:.35rem .7rem;font-size:.78rem;}
+    .knap-row{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.75rem;}
+
+    /* ── FORMULAR ── */
+    .form-rad{margin-bottom:.75rem;}
+    .form-rad label{display:block;font-size:.8rem;font-weight:600;color:var(--txt2);margin-bottom:.25rem;}
+    .input-felt{
+      width:100%;padding:.5rem .75rem;border-radius:.4rem;
+      border:1px solid rgba(13,43,26,.2);font-size:.85rem;
+      background:#fff;color:var(--txt);
+    }
+    .input-felt:focus{outline:none;border-color:var(--g);box-shadow:0 0 0 2px rgba(184,151,58,.2);}
+    .form-status{
+      padding:.5rem .75rem;border-radius:.4rem;font-size:.82rem;
+      font-weight:600;margin-top:.5rem;display:none;
+    }
+    .form-status.ok{background:#e8f5ed;color:var(--ok);display:block;}
+    .form-status.fejl{background:#fdecea;color:var(--err);display:block;}
+    .form-status.info{background:#fff8e1;color:#c17a00;display:block;}
+
+    /* ── MODAL ── */
+    .modal-backdrop{
+      position:fixed;inset:0;background:rgba(13,43,26,.6);
+      backdrop-filter:blur(3px);z-index:500;
+      display:none;align-items:center;justify-content:center;padding:1rem;
+    }
+    .modal-backdrop.aktiv{display:flex;}
+    .modal-panel{
+      background:#fff;border-radius:1rem;width:100%;max-width:520px;
+      max-height:90vh;overflow-y:auto;
+      box-shadow:0 20px 60px rgba(0,0,0,.3);
+    }
+    .modal-hdr{
+      background:var(--p);padding:1rem 1.25rem;border-radius:1rem 1rem 0 0;
+      display:flex;align-items:center;justify-content:space-between;
+    }
+    .modal-hdr h2{color:var(--g);font-size:1rem;font-weight:800;}
+    .modal-luk{background:none;border:none;color:rgba(245,240,230,.7);font-size:1.3rem;cursor:pointer;padding:0 .25rem;}
+    .modal-body{padding:1.25rem;}
+
+    /* ── LOGIN-SKÆRM ── */
+    .login-wrap{max-width:460px;margin:3rem auto;padding:0 1rem;}
     .login-kort{
       background:#fff;border-radius:1rem;padding:2rem;
       box-shadow:0 4px 24px rgba(13,43,26,.12);
       border-top:4px solid var(--g);
     }
-    .login-kort h2{font-size:1.2rem;font-weight:800;color:var(--p);margin-bottom:.5rem;}
-    .login-kort p{font-size:.9rem;color:var(--txt2);margin-bottom:1.5rem;}
+    .login-kort h2{font-size:1.2rem;font-weight:800;color:var(--p);margin-bottom:.4rem;}
+    .login-kort p{font-size:.88rem;color:var(--txt2);margin-bottom:1.5rem;}
 
-    #g-login-wrap{display:flex;justify-content:center;}
+    /* ── KOMMUNIKATION ── */
+    .komm-tabs{display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:1rem;}
+    .komm-tab{
+      padding:.35rem .8rem;border-radius:20px;font-size:.8rem;
+      background:var(--cr2);border:1px solid rgba(13,43,26,.12);
+      cursor:pointer;color:var(--p);font-weight:500;
+    }
+    .komm-tab.active{background:var(--p);color:var(--g);}
+    .komm-panel{display:none;}
+    .komm-panel.active{display:block;}
 
-    .info-boks{
-      background:var(--cr);border-radius:.75rem;padding:1rem;margin-top:1rem;
-      font-size:.82rem;color:var(--txt2);border:1px solid #d8d0c0;
+    /* ── PUSH STATUS ── */
+    .push-status-ind{
+      display:inline-flex;align-items:center;gap:.4rem;
+      font-size:.78rem;padding:.2rem .6rem;border-radius:20px;
+      border:1px solid;
     }
-    .info-boks strong{color:var(--p);display:block;margin-bottom:.3rem;}
+    .push-ok{background:rgba(26,115,64,.1);color:#1a7340;border-color:rgba(26,115,64,.2);}
+    .push-ej{background:rgba(192,57,43,.1);color:#c0392b;border-color:rgba(192,57,43,.2);}
+    .push-vent{background:rgba(184,151,58,.1);color:#8a6e1a;border-color:rgba(184,151,58,.2);}
 
-    .status{
-      margin-top:1rem;padding:.7rem 1rem;border-radius:.5rem;
-      font-size:.88rem;font-weight:600;display:none;
+    /* ── LOADER ── */
+    .loader{
+      display:inline-block;width:18px;height:18px;
+      border:2.5px solid rgba(13,43,26,.12);border-top-color:var(--g);
+      border-radius:50%;animation:spin .7s linear infinite;
     }
-    .status.ok{background:#e8f5ed;color:var(--ok);border:1px solid #a3d9b4;}
-    .status.fejl{background:#fdecea;color:var(--err);border:1px solid #f5c0bb;}
-    .status.info{background:#fff8e1;color:#c17a00;border:1px solid #f5e09a;}
+    @keyframes spin{to{transform:rotate(360deg);}}
+    .henter{
+      text-align:center;padding:2rem;color:var(--muted);font-size:.88rem;
+    }
 
-    .log-ud-sek{
-      background:#fff;border-radius:1rem;padding:1.5rem;margin-top:1.5rem;
-      box-shadow:0 2px 12px rgba(13,43,26,.08);display:none;
+    /* ── ARKIV ── */
+    .arkiv-rad{
+      background:#fff;border-radius:.5rem;padding:.7rem 1rem;
+      border:1px solid rgba(13,43,26,.07);margin-bottom:.4rem;
+      display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;
     }
-    .log-ud-sek h3{font-size:1rem;font-weight:800;color:var(--p);margin-bottom:.5rem;}
-    .log-ud-sek p{font-size:.88rem;color:var(--txt2);margin-bottom:1rem;}
+    .arkiv-dato{font-size:.75rem;color:var(--muted);min-width:70px;}
+    .arkiv-titel{font-weight:600;color:var(--txt);flex:1;}
+    .arkiv-ant{font-size:.78rem;color:var(--muted);}
 
-    .knap-p{
-      display:inline-flex;align-items:center;justify-content:center;
-      background:var(--g);color:var(--p);font-weight:800;font-size:.9rem;
-      padding:.7rem 1.5rem;border-radius:.5rem;border:none;cursor:pointer;
-      text-decoration:none;
+    /* ── POPUP ADMIN ── */
+    .popup-preview-bg{
+      background:var(--p);border-radius:.5rem;padding:1rem;
+      color:#fff;margin-top:.75rem;
     }
-    .knap-p:hover{background:var(--g2);}
-    .knap-sek{
-      display:inline-flex;align-items:center;justify-content:center;
-      background:transparent;color:var(--p);font-weight:700;font-size:.88rem;
-      padding:.65rem 1.4rem;border-radius:.5rem;border:1.5px solid var(--p);cursor:pointer;
+    .popup-preview-bg .eyebrow{font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--g);}
+    .popup-preview-bg .titre{font-size:1.1rem;font-weight:800;color:#fff;}
+    .popup-preview-bg .dato{font-size:.78rem;color:rgba(255,255,255,.5);}
+
+    /* ── BJÆLKE PREVIEW ── */
+    .bjaelke-preview{
+      background:var(--p);color:var(--g);font-weight:700;font-size:.82rem;
+      padding:.4rem 1rem;border-radius:.4rem;margin-top:.5rem;
+      letter-spacing:.03em;
     }
-    .knap-sek:hover{background:rgba(13,43,26,.06);}
-    .mt1{margin-top:.75rem;}
-    .gap{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:1rem;}
+
+    /* ── RESPONSIVE ── */
+    @media(min-width:640px){
+      .admin-panel{padding:1.5rem;}
+      .arr-rad{grid-template-columns:100px 1fr auto;}
+    }
+    @media(max-width:500px){
+      .arr-rad{grid-template-columns:1fr;gap:.35rem;}
+      .arr-rad-badges{justify-content:flex-start;}
+      .dtabel{font-size:.75rem;}
+      .dtabel th,.dtabel td{padding:.3rem .4rem;}
+    }
+    @media print{
+      .admin-hdr,.admin-nav,.knap-row,.knap-p,.knap-sek,.knap-roed,.soeg-wrap,
+      #print-knap,#export-knap,.arr-oversigt{display:none!important;}
+      .admin-panel{display:block!important;padding:0;}
+      .deltager-panel{display:block!important;}
+      .a-kort{box-shadow:none;border:1px solid #ccc;}
+    }
   </style>
 </head>
 <body>
 
-<header class="hd">
-  <img src="./images/lyg-logo-transparent.png" alt="LYG" onerror="this.style.display='none'">
+<!-- ══ HEADER ════════════════════════════════════════════════ -->
+<header class="admin-hdr" id="admin-hdr" style="display:none">
+  <img src="./images/lyg-logo-transparent.png" alt="LYG" class="admin-hdr-logo" onerror="this.style.display='none'">
   <div>
-    <h1>Administration</h1>
-    <span>LYG Erhvervsklub v8.9</span>
+    <div class="admin-hdr-titel">Administration</div>
+    <div class="admin-hdr-sub">LYG Erhvervsklub v9.2.0</div>
   </div>
+  <div class="admin-hdr-spc"></div>
+  <div class="admin-hdr-bruger" id="hdr-bruger-vis"></div>
+  <button class="knap-sek knap-sm" onclick="logUd()" style="margin-left:.5rem">Log ud</button>
 </header>
 
-<div class="wrap">
+<!-- ══ NAVIGATION ════════════════════════════════════════════ -->
+<nav class="admin-nav" id="admin-nav" style="display:none">
+  <button class="anav-tab active" onclick="skiftTab(this,'tilm')">📋 Tilmeldinger</button>
+  <button class="anav-tab" onclick="skiftTab(this,'arr')">📅 Arrangementer</button>
+  <button class="anav-tab" onclick="skiftTab(this,'komm')">📣 Kommunikation</button>
+  <button class="anav-tab" onclick="skiftTab(this,'arkiv')">🗂 Arkiv</button>
+  <button class="anav-tab" onclick="skiftTab(this,'inst')">⚙️ Indstillinger</button>
+</nav>
 
-  <div class="login-kort" id="login-sek">
-    <h2>Admin-login</h2>
-    <p>Log ind med din Google-konto. Kun autoriserede administratorer har adgang til backend-funktioner.</p>
-    <div id="g-login-wrap">
-      <!-- Google Identity Services Sign-In knap -->
-      <div id="g_id_onload"
-           data-client_id="INDSÆT_GOOGLE_OAUTH_CLIENT_ID"
-           data-callback="onGoogleLogin"
-           data-auto_prompt="false">
+<!-- ══ LOGIN ═════════════════════════════════════════════════ -->
+<div id="login-sek">
+  <div class="login-wrap">
+    <div class="login-kort">
+      <h2>Admin-login</h2>
+      <p>Log ind med din Google-konto. Kun autoriserede administratorer har adgang.</p>
+      <div id="g-login-wrap" style="display:flex;justify-content:center;">
+        <div id="g_id_onload"
+             data-client_id="INDSÆT_GOOGLE_OAUTH_CLIENT_ID"
+             data-callback="onGoogleLogin"
+             data-auto_prompt="false">
+        </div>
+        <div class="g_id_signin"
+             data-type="standard"
+             data-theme="filled_blue"
+             data-text="signin_with"
+             data-shape="rectangular"
+             data-logo_alignment="left"
+             data-width="280">
+        </div>
       </div>
-      <div class="g_id_signin"
-           data-type="standard"
-           data-theme="filled_blue"
-           data-text="signin_with"
-           data-shape="rectangular"
-           data-logo_alignment="left"
-           data-width="280">
+      <div id="login-status" class="form-status" style="margin-top:1rem;display:none"></div>
+      <div style="background:var(--cr2);border-radius:.5rem;padding:.85rem;margin-top:1rem;font-size:.8rem;color:var(--txt2);border:1px solid #d8d0c0;">
+        <strong style="color:var(--p);display:block;margin-bottom:.3rem;">ℹ️ Adgangsstyring</strong>
+        Kun e-mail-adresser registreret i Script Properties (ADMIN_EMAILS) har adgang.
+        Kontakt Lyngbygaard Golf for at tilføje din konto.
       </div>
     </div>
-    <div id="login-status" class="status"></div>
-    <div class="info-boks">
-      <strong>ℹ️ Information</strong>
-      Kun e-mail-adresser registreret i Script Properties (ADMIN_EMAILS) har adgang.
-      Kontakt Lyngbygaard Golf for at få tilføjet din konto.
+  </div>
+</div>
+
+<!-- ══ ADMIN APP ══════════════════════════════════════════════ -->
+<div id="admin-app" style="display:none">
+
+  <!-- PANEL: Tilmeldinger ───────────────────────────────── -->
+  <div class="admin-panel active" id="panel-tilm">
+
+    <!-- Statistik -->
+    <div class="stat-grid" id="stat-grid">
+      <div class="stat-kort">
+        <div class="stat-tal" id="stat-arr">—</div>
+        <div class="stat-label">Arrangementer</div>
+      </div>
+      <div class="stat-kort">
+        <div class="stat-tal" id="stat-tilm">—</div>
+        <div class="stat-label">Aktive tilmeldinger</div>
+      </div>
+      <div class="stat-kort">
+        <div class="stat-tal" id="stat-vent">—</div>
+        <div class="stat-label">På venteliste</div>
+      </div>
+      <div class="stat-kort">
+        <div class="stat-tal" id="stat-pladser">—</div>
+        <div class="stat-label">Ledige pladser</div>
+      </div>
+    </div>
+
+    <!-- Søgning og handlinger -->
+    <div class="a-kort">
+      <div class="soeg-wrap">
+        <input type="search" class="soeg-felt" id="soeg-felt"
+               placeholder="Søg på navn, virksomhed eller e-mail…"
+               oninput="soegDeltager(this.value)">
+        <button class="knap-sek knap-sm" onclick="hentAlleTilm()">
+          <span class="loader" id="reload-loader" style="display:none"></span> Opdater
+        </button>
+        <button class="knap-p knap-sm" onclick="visManuelTilmModal()">+ Manuel tilmelding</button>
+      </div>
+      <div id="soeg-resultat" style="display:none" class="henter"></div>
+    </div>
+
+    <!-- Arrangement-dropdown -->
+    <div class="a-kort">
+      <div class="a-kort-h">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        Vælg arrangement for deltagerliste
+      </div>
+      <div class="arr-oversigt" id="arr-oversigt">
+        <div class="henter"><span class="loader"></span> Henter arrangementer…</div>
+      </div>
+    </div>
+
+    <!-- Aktiv deltagerliste -->
+    <div class="a-kort" id="deltager-sek" style="display:none">
+      <div class="a-kort-h" id="deltager-sek-h">Deltagerliste</div>
+      <div class="knap-row" style="margin-bottom:.75rem">
+        <button class="knap-p knap-sm" onclick="exportCsv('arr')">⬇ Excel/CSV</button>
+        <button class="knap-sek knap-sm" onclick="udskrivListe()">🖨 Udskriv</button>
+        <button class="knap-sek knap-sm" onclick="visMailTilDeltModal()">✉️ Send besked</button>
+        <button class="knap-p knap-sm" onclick="visManuelTilmModal()">+ Tilmeld manuelt</button>
+      </div>
+      <div id="deltager-tabel-wrap">
+        <div class="henter"><span class="loader"></span> Henter…</div>
+      </div>
+    </div>
+
+    <!-- Samlet export -->
+    <div class="a-kort">
+      <div class="a-kort-h">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Samlet eksport
+      </div>
+      <div class="knap-row">
+        <button class="knap-p knap-sm" onclick="exportCsv('alle')">⬇ Alle tilmeldinger (Excel/CSV)</button>
+        <button class="knap-sek knap-sm" onclick="exportCsv('venteliste')">⬇ Kun ventelister</button>
+      </div>
     </div>
   </div>
 
-  <div class="log-ud-sek" id="logget-ind-sek">
-    <h3 id="admin-navn">Admin</h3>
-    <p id="admin-email-vis" style="font-size:.82rem;color:var(--muted)"></p>
-    <p>Du er logget ind som administrator. Vend tilbage til appen for at administrere arrangementer og kommunikation.</p>
-    <div class="gap">
-      <a href="./index.html" class="knap-p">Gå til appen →</a>
-      <button class="knap-sek" onclick="logUd()">Log ud</button>
+  <!-- PANEL: Arrangementer ──────────────────────────────── -->
+  <div class="admin-panel" id="panel-arr">
+    <div class="a-kort">
+      <div class="a-kort-h">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        Arrangementer 2027
+      </div>
+      <p style="font-size:.82rem;color:var(--muted);margin-bottom:.75rem">
+        Redigér arrangementer direkte i Google Sheets. Tryk "Synkronisér" for at hente opdateringer.
+      </p>
+      <button class="knap-p knap-sm" onclick="syncArr()">🔄 Synkronisér fra Google Sheets</button>
+      <div id="arr-sync-status" class="form-status" style="display:none;margin-top:.5rem"></div>
+      <div id="arr-liste-panel" style="margin-top:1rem">
+        <div class="henter">Henter…</div>
+      </div>
     </div>
   </div>
 
+  <!-- PANEL: Kommunikation ──────────────────────────────── -->
+  <div class="admin-panel" id="panel-komm">
+
+    <!-- Kommunikations-tabs -->
+    <div class="komm-tabs">
+      <button class="komm-tab active" onclick="skiftKommTab(this,'popup')">🔔 Pop-up</button>
+      <button class="komm-tab" onclick="skiftKommTab(this,'bjaelke')">📢 Bjælke</button>
+      <button class="komm-tab" onclick="skiftKommTab(this,'push')">📱 Push</button>
+      <button class="komm-tab" onclick="skiftKommTab(this,'besked')">✉️ Besked</button>
+      <button class="komm-tab" onclick="skiftKommTab(this,'historik')">📋 Historik</button>
+    </div>
+
+    <!-- Pop-up -->
+    <div class="komm-panel active" id="kp-popup">
+      <div class="a-kort">
+        <div class="a-kort-h">Pop-up indstillinger</div>
+
+        <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:.75rem">
+          <label style="font-size:.85rem;font-weight:600;color:var(--txt2)">Pop-up aktiv:</label>
+          <label style="display:flex;align-items:center;gap:.4rem;cursor:pointer">
+            <input type="checkbox" id="popup-aktiv-cb" style="accent-color:var(--g);width:16px;height:16px">
+            <span id="popup-aktiv-label" style="font-size:.82rem;color:var(--muted)">Deaktiveret</span>
+          </label>
+        </div>
+
+        <div class="form-rad">
+          <label>Tilstand</label>
+          <select id="popup-tilstand" class="input-felt" onchange="opdaterPopupPreview()">
+            <option value="auto">Automatisk — vis næste arrangement</option>
+            <option value="manuel">Manuel — tilpasset besked</option>
+          </select>
+        </div>
+
+        <div id="popup-manuel-felter" style="display:none">
+          <div class="form-rad">
+            <label>Overskrift *</label>
+            <input type="text" id="popup-manuel-titel" class="input-felt" placeholder="Vigtig meddelelse" oninput="opdaterPopupPreview()">
+          </div>
+          <div class="form-rad">
+            <label>Tekst *</label>
+            <textarea id="popup-manuel-tekst" class="input-felt" rows="3" placeholder="Skriv beskeden her…" oninput="opdaterPopupPreview()"></textarea>
+          </div>
+          <div class="form-rad">
+            <label>Link URL (valgfrit)</label>
+            <input type="url" id="popup-manuel-link" class="input-felt" placeholder="https://…">
+          </div>
+          <div class="form-rad">
+            <label>Link tekst</label>
+            <input type="text" id="popup-manuel-linktekst" class="input-felt" placeholder="Læs mere →">
+          </div>
+        </div>
+
+        <div class="form-rad">
+          <label>Vis fra dato</label>
+          <input type="date" id="popup-fra-dato" class="input-felt">
+        </div>
+        <div class="form-rad">
+          <label>Vis til dato</label>
+          <input type="date" id="popup-til-dato" class="input-felt">
+        </div>
+        <div class="form-rad">
+          <label>Vis kun én gang pr. bruger</label>
+          <select id="popup-vis-en-gang" class="input-felt">
+            <option value="1">Ja — vis ikke igen efter lukning</option>
+            <option value="0">Nej — vis ved hvert besøg</option>
+          </select>
+        </div>
+        <div class="form-rad">
+          <label>Forsinkelse ved sidens indlæsning (sekunder)</label>
+          <input type="number" id="popup-forsinkelse" class="input-felt" min="0" max="30" value="2">
+        </div>
+
+        <div class="knap-row">
+          <button class="knap-p" onclick="gemPopupIndstillinger()">Gem pop-up</button>
+          <button class="knap-sek" onclick="visPopupPreviewAdmin()">Forhåndsvisning</button>
+        </div>
+        <div id="popup-status" class="form-status" style="display:none"></div>
+
+        <div class="popup-preview-bg" id="popup-preview" style="display:none">
+          <div class="eyebrow" id="pp-eyebrow">Næste arrangement</div>
+          <div class="titre" id="pp-titel">—</div>
+          <div class="dato" id="pp-dato">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Informationsbjælke -->
+    <div class="komm-panel" id="kp-bjaelke">
+      <div class="a-kort">
+        <div class="a-kort-h">Informationsbjælke</div>
+        <p style="font-size:.82rem;color:var(--muted);margin-bottom:.75rem">
+          Bjælken øverst i appen viser automatisk næste arrangement. Du kan tilføje en fritekst-override her.
+        </p>
+        <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:.75rem">
+          <label style="font-size:.85rem;font-weight:600;color:var(--txt2)">Manuel override:</label>
+          <input type="checkbox" id="bjaelke-override-cb" style="accent-color:var(--g);width:16px;height:16px"
+                 onchange="document.getElementById('bjaelke-tekst-row').style.display=this.checked?'block':'none'">
+        </div>
+        <div id="bjaelke-tekst-row" style="display:none">
+          <div class="form-rad">
+            <label>Tekst (vises i stedet for næste arrangement)</label>
+            <input type="text" id="bjaelke-override-tekst" class="input-felt"
+                   placeholder="JULEFROKOST — Tilmeld dig inden 1. december!" oninput="opdaterBjaelkePreview()">
+          </div>
+          <div class="bjaelke-preview" id="bjaelke-preview">NÆSTE ARRANGEMENT · — · —</div>
+        </div>
+        <div class="knap-row">
+          <button class="knap-p" onclick="gemBjaelkeIndstillinger()">Gem bjælke</button>
+        </div>
+        <div id="bjaelke-status" class="form-status" style="display:none"></div>
+      </div>
+    </div>
+
+    <!-- Push -->
+    <div class="komm-panel" id="kp-push">
+      <div class="a-kort">
+        <div class="a-kort-h">Web Push — Cloudflare Worker</div>
+        <div id="push-cf-status" style="margin-bottom:.75rem">
+          <span class="push-status-ind push-vent">⏳ Kontrollerer…</span>
+        </div>
+        <p style="font-size:.82rem;color:var(--muted);margin-bottom:.75rem">
+          Push-notifikationer kræver en Cloudflare Worker med VAPID-nøgler.
+          Sæt <code style="background:var(--cr2);padding:.1rem .3rem;border-radius:.25rem">pushWorkerUrl</code>
+          i <code style="background:var(--cr2);padding:.1rem .3rem;border-radius:.25rem">app.js</code> til din Worker URL.
+        </p>
+        <div>
+          <strong style="font-size:.82rem;color:var(--txt2);display:block;margin-bottom:.4rem">Aktive abonnenter</strong>
+          <div id="push-abonnenter-vis" class="henter">Henter…</div>
+          <button class="knap-sek knap-sm" style="margin-top:.4rem" onclick="hentPushAbonnenter()">Opdater</button>
+        </div>
+        <hr style="border:none;border-top:1px solid rgba(13,43,26,.08);margin:1rem 0">
+        <div class="form-rad">
+          <label>Titel</label>
+          <input type="text" id="push-titel" class="input-felt" placeholder="LYG Erhvervsklub">
+        </div>
+        <div class="form-rad">
+          <label>Besked</label>
+          <textarea id="push-besked" class="input-felt" rows="3" placeholder="Skriv push-beskeden…"></textarea>
+        </div>
+        <div class="form-rad">
+          <label>Link (valgfrit — åbnes ved klik)</label>
+          <input type="url" id="push-link" class="input-felt" placeholder="https://…">
+        </div>
+        <div class="knap-row">
+          <button class="knap-p" onclick="sendPushBesked()">📱 Send push</button>
+          <button class="knap-sek" onclick="sendPushTest()">Test push</button>
+        </div>
+        <div id="push-send-status" class="form-status" style="display:none"></div>
+      </div>
+    </div>
+
+    <!-- Manuel besked -->
+    <div class="komm-panel" id="kp-besked">
+      <div class="a-kort">
+        <div class="a-kort-h">Send besked til deltagere</div>
+        <div class="form-rad">
+          <label>Målgruppe</label>
+          <select id="mb-maalgruppe" class="input-felt">
+            <option value="alle_tilm">Alle med aktive tilmeldinger</option>
+            <option value="arr">Tilmeldte til ét arrangement</option>
+          </select>
+        </div>
+        <div class="form-rad" id="mb-arr-row" style="display:none">
+          <label>Arrangement</label>
+          <select id="mb-arr-select" class="input-felt"></select>
+        </div>
+        <div class="form-rad">
+          <label>Kanal</label>
+          <select id="mb-kanal" class="input-felt">
+            <option value="email">Kun e-mail</option>
+            <option value="push">Kun push-notifikation</option>
+            <option value="begge">E-mail + push (begge)</option>
+          </select>
+        </div>
+        <div class="form-rad">
+          <label>Emne</label>
+          <input type="text" id="mb-emne" class="input-felt" placeholder="Emne…">
+        </div>
+        <div class="form-rad">
+          <label>Indhold</label>
+          <textarea id="mb-indhold" class="input-felt" rows="5" placeholder="Skriv beskeden…"></textarea>
+        </div>
+        <div class="knap-row">
+          <button class="knap-p" onclick="sendManuelBesked()">Send besked</button>
+          <button class="knap-sek" onclick="sendTestBesked()">Send testbesked til mig</button>
+        </div>
+        <div id="mb-status" class="form-status" style="display:none"></div>
+      </div>
+    </div>
+
+    <!-- Historik -->
+    <div class="komm-panel" id="kp-historik">
+      <div class="a-kort">
+        <div class="a-kort-h">Sendehistorik</div>
+        <button class="knap-sek knap-sm" onclick="hentHistorik()">Opdater</button>
+        <div id="historik-vis" style="margin-top:.75rem" class="henter">Henter…</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- PANEL: Arkiv ──────────────────────────────────────── -->
+  <div class="admin-panel" id="panel-arkiv">
+    <div class="a-kort">
+      <div class="a-kort-h">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v13H3V8"/><rect x="1" y="3" width="22" height="5" rx="1"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+        Afholdte arrangementer
+      </div>
+      <div id="arkiv-liste" class="henter">Henter…</div>
+    </div>
+  </div>
+
+  <!-- PANEL: Indstillinger ──────────────────────────────── -->
+  <div class="admin-panel" id="panel-inst">
+    <div class="a-kort">
+      <div class="a-kort-h">Konfiguration</div>
+      <div style="font-size:.82rem;color:var(--txt2);margin-bottom:.75rem">
+        <p><strong>Apps Script:</strong> <span id="inst-script-status">—</span></p>
+        <p style="margin-top:.35rem"><strong>Push Worker:</strong> <span id="inst-push-status">—</span></p>
+        <p style="margin-top:.35rem"><strong>Admin e-mail:</strong> <span id="inst-email">—</span></p>
+      </div>
+      <div class="knap-row">
+        <a href="./index.html" class="knap-p">Gå til appen →</a>
+        <button class="knap-sek" onclick="logUd()">Log ud</button>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /admin-app -->
+
+<!-- ══ MODALER ═══════════════════════════════════════════════ -->
+
+<!-- Manuel tilmelding -->
+<div class="modal-backdrop" id="modal-manuel-tilm">
+  <div class="modal-panel">
+    <div class="modal-hdr">
+      <h2>Manuel tilmelding</h2>
+      <button class="modal-luk" onclick="lukModal('modal-manuel-tilm')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-rad">
+        <label>Arrangement *</label>
+        <select id="mt-arr" class="input-felt"></select>
+      </div>
+      <div class="form-rad">
+        <label>Fulde navn *</label>
+        <input type="text" id="mt-navn" class="input-felt" placeholder="Jens Jensen">
+      </div>
+      <div class="form-rad">
+        <label>E-mail *</label>
+        <input type="email" id="mt-email" class="input-felt" placeholder="jens@virksomhed.dk">
+      </div>
+      <div class="form-rad">
+        <label>Virksomhed *</label>
+        <input type="text" id="mt-virk" class="input-felt" placeholder="Virksomhed A/S">
+      </div>
+      <div class="form-rad">
+        <label>Antal deltagere</label>
+        <input type="number" id="mt-antal" class="input-felt" min="1" max="20" value="1">
+      </div>
+      <div class="form-rad">
+        <label>Telefon</label>
+        <input type="tel" id="mt-tlf" class="input-felt" placeholder="+45 xx xx xx xx">
+      </div>
+      <div class="form-rad">
+        <label>Kommentar</label>
+        <textarea id="mt-komm" class="input-felt" rows="2"></textarea>
+      </div>
+      <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.75rem">
+        <input type="checkbox" id="mt-send-bekr" checked style="accent-color:var(--g)">
+        <label for="mt-send-bekr" style="font-size:.82rem;color:var(--txt2)">Send bekræftelsesmail via Brevo</label>
+      </div>
+      <div class="knap-row">
+        <button class="knap-p" onclick="gennemfoerManuelTilm()">Tilmeld</button>
+        <button class="knap-sek" onclick="lukModal('modal-manuel-tilm')">Annullér</button>
+      </div>
+      <div id="mt-status" class="form-status" style="display:none"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Send besked til deltagere (fra deltagerliste) -->
+<div class="modal-backdrop" id="modal-mail-delt">
+  <div class="modal-panel">
+    <div class="modal-hdr">
+      <h2 id="modal-mail-titel">Send besked til tilmeldte</h2>
+      <button class="modal-luk" onclick="lukModal('modal-mail-delt')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-rad">
+        <label>Emne *</label>
+        <input type="text" id="delt-mail-emne" class="input-felt" placeholder="Emne…">
+      </div>
+      <div class="form-rad">
+        <label>Besked *</label>
+        <textarea id="delt-mail-indhold" class="input-felt" rows="6" placeholder="Skriv beskeden…"></textarea>
+      </div>
+      <div class="form-rad">
+        <label>Kanal</label>
+        <select id="delt-mail-kanal" class="input-felt">
+          <option value="email">Kun e-mail</option>
+          <option value="push">Kun push</option>
+          <option value="begge">E-mail + push</option>
+        </select>
+      </div>
+      <div class="knap-row">
+        <button class="knap-p" onclick="sendMailTilDelt()">Send</button>
+        <button class="knap-sek" onclick="lukModal('modal-mail-delt')">Annullér</button>
+      </div>
+      <div id="delt-mail-status" class="form-status" style="display:none"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Afmeld dialog -->
+<div class="modal-backdrop" id="modal-afmeld">
+  <div class="modal-panel">
+    <div class="modal-hdr">
+      <h2>Afmeld deltager</h2>
+      <button class="modal-luk" onclick="lukModal('modal-afmeld')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="afmeld-info" style="margin-bottom:1rem;color:var(--txt2);font-size:.88rem"></p>
+      <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.75rem">
+        <input type="checkbox" id="afmeld-send-mail" checked style="accent-color:var(--g)">
+        <label for="afmeld-send-mail" style="font-size:.82rem;color:var(--txt2)">Send afmeldingsmail til deltager</label>
+      </div>
+      <div class="knap-row">
+        <button class="knap-roed" onclick="gennemfoerAdminAfmeld()">Bekræft afmelding</button>
+        <button class="knap-sek" onclick="lukModal('modal-afmeld')">Annullér</button>
+      </div>
+      <div id="afmeld-modal-status" class="form-status" style="display:none"></div>
+    </div>
+  </div>
 </div>
 
 <!-- Google Identity Services -->
 <script src="https://accounts.google.com/gsi/client" async defer></script>
+
 <script>
 /* ================================================================
-   Admin-login via Google Identity Services
-   - Modtager credential (JWT) fra Google
-   - Sender til Apps Script til servervalidering
-   - Gemmer token i localStorage (bruges af app.js adminFetch)
+   LYNGBYGAARD ERHVERVSKLUB — admin.html v9.2.0
+   Central tilmeldings- og kommunikationsadministration
+
+   ARKITEKTUR:
+   · Google Sheets = central database (via Apps Script)
+   · Brevo = e-mail bekræftelser og beskeder
+   · Cloudflare Worker = Web Push VAPID
+   · Google OAuth = sikkert admin-login
+   · Ingen hemmelige nøgler i frontend
    ================================================================ */
 
+'use strict';
+
+/* ── Konfiguration (sæt disse i Apps Script Script Properties, ikke her) ── */
 const SCRIPT_URL    = 'INDSÆT_APPS_SCRIPT_WEB_APP_URL';
 const REQUEST_TOKEN = 'INDSÆT_REQUEST_TOKEN';
 
-function visStatus(tekst, type) {
-  const el = document.getElementById('login-status');
-  el.textContent = tekst;
-  el.className = 'status ' + type;
-  el.style.display = 'block';
+/* ── State ── */
+let adminToken   = null;
+let adminEmail   = null;
+let aktivArrId   = null;
+let aktivArrTitel = '';
+let alleTilm     = [];
+let alleArr      = [];
+let afmeldData   = {}; // { arrId, email, navn }
+
+/* ================================================================
+   UTILS
+   ================================================================ */
+function esc(s) {
+  if (s == null) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
+function datoKort(iso) {
+  if (!iso) return '—';
+  try {
+    const d = new Date(iso + 'T12:00:00');
+    return d.toLocaleDateString('da-DK', { day:'numeric', month:'short', year:'numeric' });
+  } catch { return iso; }
+}
+
+function visStatus(elId, tekst, type) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  el.textContent = tekst;
+  el.className = 'form-status ' + type;
+  el.style.display = 'block';
+  if (type === 'ok') setTimeout(() => { el.style.display = 'none'; }, 4000);
+}
+
+function lukModal(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.remove('aktiv');
+}
+
+function aabneModal(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.add('aktiv');
+}
+
+/* ================================================================
+   API
+   ================================================================ */
+async function adminFetch(body) {
+  if (!adminToken) throw new Error('Ikke logget ind');
+  if (SCRIPT_URL.startsWith('INDSÆT')) throw new Error('Apps Script URL ikke konfigureret');
+  const resp = await fetch(SCRIPT_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...body, token: REQUEST_TOKEN, adminToken })
+  });
+  if (!resp.ok) throw new Error('Serverfejl: ' + resp.status);
+  return resp.json();
+}
+
+/* ================================================================
+   LOGIN
+   ================================================================ */
 async function onGoogleLogin(response) {
   if (!response?.credential) {
-    visStatus('Login mislykkedes. Prøv igen.', 'fejl');
+    visStatus('login-status', 'Login mislykkedes.', 'fejl');
     return;
   }
-  visStatus('Verificerer adgang…', 'info');
-
+  visStatus('login-status', 'Verificerer adgang…', 'info');
   try {
     if (SCRIPT_URL.startsWith('INDSÆT')) {
-      throw new Error('Apps Script URL er ikke konfigureret. Ret SCRIPT_URL i admin.html.');
+      throw new Error('Apps Script URL er ikke konfigureret.');
     }
-
-    // Send credential til Apps Script til servervalidering
     const r = await fetch(SCRIPT_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -170,59 +873,745 @@ async function onGoogleLogin(response) {
     });
     if (!r.ok) throw new Error('Serverfejl: ' + r.status);
     const data = await r.json();
-
     if (!data.ok) throw new Error(data.fejl || 'Adgang nægtet');
 
-    // Gem admin-token (returneres fra server)
+    adminToken = data.adminToken;
+    adminEmail = data.email;
     localStorage.setItem('ek_admin_token', data.adminToken);
     localStorage.setItem('ek_admin_email', data.email);
     localStorage.setItem('ek_admin_navn', data.navn || data.email);
 
-    visStatus('✓ Logget ind som ' + data.email, 'ok');
-
-    // Opdater UI
-    document.getElementById('login-sek').style.display = 'none';
-    const loggetIndSek = document.getElementById('logget-ind-sek');
-    loggetIndSek.style.display = 'block';
-    document.getElementById('admin-navn').textContent = data.navn || 'Administrator';
-    document.getElementById('admin-email-vis').textContent = data.email;
-
-    // Redirect til app efter 1.5 sek
-    setTimeout(() => { window.location.href = './index.html'; }, 1500);
-
+    visAdmin(data.navn || data.email, data.email);
   } catch(e) {
-    visStatus('Fejl: ' + e.message, 'fejl');
-    console.error('[Admin login]', e);
+    visStatus('login-status', 'Fejl: ' + e.message, 'fejl');
   }
+}
+
+function visAdmin(navn, email) {
+  document.getElementById('login-sek').style.display = 'none';
+  document.getElementById('admin-hdr').style.display = 'flex';
+  document.getElementById('admin-nav').style.display = 'flex';
+  document.getElementById('admin-app').style.display = 'block';
+  document.getElementById('hdr-bruger-vis').textContent = navn || email;
+  document.getElementById('inst-email').textContent = email;
+  indlaesAlt();
 }
 
 function logUd() {
+  adminToken = null;
+  adminEmail = null;
   localStorage.removeItem('ek_admin_token');
   localStorage.removeItem('ek_admin_email');
   localStorage.removeItem('ek_admin_navn');
-  document.getElementById('login-sek').style.display = 'block';
-  document.getElementById('logget-ind-sek').style.display = 'none';
-  visStatus('Logget ud.', 'info');
-  // Revoke Google session
-  if (window.google?.accounts?.id) {
-    google.accounts.id.disableAutoSelect();
+  if (window.google?.accounts?.id) google.accounts.id.disableAutoSelect();
+  location.reload();
+}
+
+/* ================================================================
+   NAVIGATION
+   ================================================================ */
+function skiftTab(el, panel) {
+  document.querySelectorAll('.anav-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.admin-panel').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('panel-' + panel)?.classList.add('active');
+
+  // Lazy-load
+  if (panel === 'arkiv') hentArkiv();
+  if (panel === 'inst') visInstillinger();
+  if (panel === 'komm') {
+    hentPushStatus();
+    hentHistorik();
   }
 }
 
-// Check om allerede logget ind
-window.addEventListener('load', () => {
-  const token = localStorage.getItem('ek_admin_token');
-  const email = localStorage.getItem('ek_admin_email');
-  const navn  = localStorage.getItem('ek_admin_navn');
-  if (token && email) {
-    document.getElementById('login-sek').style.display = 'none';
-    const sek = document.getElementById('logget-ind-sek');
-    sek.style.display = 'block';
-    document.getElementById('admin-navn').textContent = navn || 'Administrator';
-    document.getElementById('admin-email-vis').textContent = email;
+function skiftKommTab(el, panel) {
+  document.querySelectorAll('.komm-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.komm-panel').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('kp-' + panel)?.classList.add('active');
+}
+
+/* ================================================================
+   TILMELDINGS-PANEL
+   ================================================================ */
+async function indlaesAlt() {
+  await Promise.all([hentAlleTilm(), indlaesPopupIndstillinger()]);
+}
+
+async function hentAlleTilm() {
+  const loader = document.getElementById('reload-loader');
+  if (loader) loader.style.display = 'inline-block';
+  try {
+    const r = await adminFetch({ action: 'adminHentAlt' });
+    if (!r.ok) throw new Error(r.fejl);
+    alleArr  = r.arr  || [];
+    alleTilm = r.tilm || [];
+
+    opdaterStatistik();
+    visArrOversigt();
+    udfyldArrDropdowns();
+
+    if (loader) loader.style.display = 'none';
+  } catch(e) {
+    if (loader) loader.style.display = 'none';
+    document.getElementById('arr-oversigt').innerHTML =
+      `<p style="color:var(--err);font-size:.85rem">⚠️ ${esc(e.message)}</p>`;
   }
+}
+
+function opdaterStatistik() {
+  const idag = new Date().toISOString().slice(0,10);
+  const kommende = alleArr.filter(a => a.dato >= idag && a.status !== 'aflyst');
+  const aktive   = alleTilm.filter(t => t.status === 'aktiv');
+  const vent     = alleTilm.filter(t => t.status === 'venteliste');
+
+  const ledigePladser = kommende.reduce((sum, a) => {
+    const tilm = aktive.filter(t => t.arrId === a.id);
+    const optaget = tilm.reduce((s, t) => s + (parseInt(t.antal) || 1), 0);
+    return sum + Math.max(0, (parseInt(a.maks) || 0) - optaget);
+  }, 0);
+
+  document.getElementById('stat-arr').textContent   = kommende.length;
+  document.getElementById('stat-tilm').textContent  = aktive.length;
+  document.getElementById('stat-vent').textContent  = vent.length;
+  document.getElementById('stat-pladser').textContent = ledigePladser;
+}
+
+function visArrOversigt() {
+  const idag = new Date().toISOString().slice(0,10);
+  const kommende = alleArr
+    .filter(a => a.dato >= idag)
+    .sort((a,b) => a.dato.localeCompare(b.dato));
+
+  if (!kommende.length) {
+    document.getElementById('arr-oversigt').innerHTML =
+      '<p style="color:var(--muted);font-size:.85rem">Ingen kommende arrangementer.</p>';
+    return;
+  }
+
+  document.getElementById('arr-oversigt').innerHTML = kommende.map(a => {
+    const aktive = alleTilm.filter(t => t.arrId === a.id && t.status === 'aktiv');
+    const vent   = alleTilm.filter(t => t.arrId === a.id && t.status === 'venteliste');
+    const optaget = aktive.reduce((s,t) => s + (parseInt(t.antal)||1), 0);
+    const maks   = parseInt(a.maks) || 0;
+    const ledige = maks ? Math.max(0, maks - optaget) : '∞';
+    const pct    = maks ? (optaget / maks) : 0;
+    const badgeCls = !maks ? 'badge-graa' : pct >= 1 ? 'badge-roed' : pct >= 0.75 ? 'badge-gul' : 'badge-groen';
+    const pladsTekst = maks ? `${ledige} ledige / ${maks}` : `${optaget} tilmeldte`;
+
+    return `
+    <div class="arr-rad ${aktivArrId===a.id?'aktiv-rad':''}"
+         onclick="visDeltagerliste('${esc(a.id)}','${esc(a.titel)}')">
+      <div>
+        <div class="arr-rad-dato">${datoKort(a.dato)}</div>
+        ${a.status==='aflyst'?'<span class="badge badge-roed">Aflyst</span>':''}
+      </div>
+      <div>
+        <div class="arr-rad-titel">${esc(a.titel)}</div>
+        <div class="arr-rad-meta">${aktive.length} tilmeldte${vent.length ? ' · '+vent.length+' på venteliste' : ''}</div>
+      </div>
+      <div class="arr-rad-badges">
+        <span class="badge ${badgeCls}">${esc(pladsTekst)}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function visDeltagerliste(arrId, arrTitel) {
+  aktivArrId    = arrId;
+  aktivArrTitel = arrTitel;
+  visArrOversigt(); // opdater highlight
+
+  const sek = document.getElementById('deltager-sek');
+  const hdr = document.getElementById('deltager-sek-h');
+  if (sek) sek.style.display = 'block';
+  if (hdr) hdr.textContent   = 'Deltagerliste — ' + arrTitel;
+  sek?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  renderDeltagertabel(arrId);
+}
+
+function renderDeltagertabel(arrId) {
+  const wrap = document.getElementById('deltager-tabel-wrap');
+  if (!wrap) return;
+
+  const aktive = alleTilm.filter(t => t.arrId === arrId && t.status === 'aktiv');
+  const vent   = alleTilm.filter(t => t.arrId === arrId && t.status === 'venteliste');
+  const afm    = alleTilm.filter(t => t.arrId === arrId && t.status === 'afmeldt');
+
+  if (!aktive.length && !vent.length) {
+    wrap.innerHTML = '<p style="color:var(--muted);font-size:.85rem;padding:.5rem 0">Ingen tilmeldinger til dette arrangement.</p>';
+    return;
+  }
+
+  const rader = (liste, klasse) => liste.map((t, idx) => `
+    <tr class="${klasse}">
+      <td>${esc(t.navn||'—')}</td>
+      <td>${esc(t.virksomhed||t.virk||'—')}</td>
+      <td><a href="mailto:${esc(t.email)}" style="color:var(--g);text-decoration:none">${esc(t.email||'—')}</a></td>
+      <td style="text-align:center">${t.antal||1}</td>
+      <td>${esc(t.tlf||'—')}</td>
+      <td>${datoKort(t.tilmeldtDato||t.dato||'')}</td>
+      <td>
+        ${klasse===''?`<button class="knap-roed" style="font-size:.72rem;padding:.2rem .5rem"
+          onclick="visAfmeldModal('${esc(arrId)}','${esc(t.email)}','${esc(t.navn||'')}')">Afmeld</button>`:''}
+      </td>
+    </tr>`).join('');
+
+  wrap.innerHTML = `
+    <table class="dtabel">
+      <thead>
+        <tr>
+          <th>Navn</th><th>Virksomhed</th><th>E-mail</th>
+          <th>Antal</th><th>Tlf.</th><th>Tilmeldt</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rader(aktive, '')}
+        ${rader(vent, 'venteliste-rad')}
+        ${afm.length ? `<tr><td colspan="7" style="padding:.5rem .6rem;font-size:.75rem;color:var(--muted)">— Afmeldte (${afm.length}) —</td></tr>` + rader(afm, 'afmeldt-rad') : ''}
+      </tbody>
+    </table>
+    <p style="font-size:.75rem;color:var(--muted);margin-top:.4rem">
+      ${aktive.length} aktive · ${vent.length} på venteliste · ${afm.length} afmeldte
+    </p>`;
+}
+
+/* ── Søgning ── */
+function soegDeltager(query) {
+  const res = document.getElementById('soeg-resultat');
+  if (!query.trim()) { res.style.display='none'; return; }
+  const q = query.toLowerCase();
+  const hits = alleTilm.filter(t =>
+    (t.navn||'').toLowerCase().includes(q) ||
+    (t.virksomhed||t.virk||'').toLowerCase().includes(q) ||
+    (t.email||'').toLowerCase().includes(q)
+  );
+  if (!hits.length) {
+    res.style.display = 'block';
+    res.innerHTML = '<p style="color:var(--muted);font-size:.85rem">Ingen resultater.</p>';
+    return;
+  }
+  res.style.display = 'block';
+  res.innerHTML = `
+    <table class="dtabel">
+      <thead>
+        <tr><th>Navn</th><th>Virksomhed</th><th>E-mail</th><th>Arrangement</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        ${hits.map(t => {
+          const arr = alleArr.find(a => a.id === t.arrId);
+          return `<tr>
+            <td>${esc(t.navn||'—')}</td>
+            <td>${esc(t.virksomhed||t.virk||'—')}</td>
+            <td><a href="mailto:${esc(t.email)}" style="color:var(--g);text-decoration:none">${esc(t.email||'—')}</a></td>
+            <td>${esc(arr?.titel||t.arrId||'—')}</td>
+            <td><span class="badge ${t.status==='aktiv'?'badge-groen':t.status==='venteliste'?'badge-gul':'badge-graa'}">${esc(t.status||'—')}</span></td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table>
+    <p style="font-size:.75rem;color:var(--muted);margin-top:.3rem">${hits.length} resultater</p>`;
+}
+
+/* ── Manuel tilmelding ── */
+function visManuelTilmModal() {
+  udfyldArrDropdowns();
+  aabneModal('modal-manuel-tilm');
+}
+
+function udfyldArrDropdowns() {
+  const idag = new Date().toISOString().slice(0,10);
+  const opts = alleArr
+    .filter(a => a.dato >= idag && a.status !== 'aflyst')
+    .sort((a,b) => a.dato.localeCompare(b.dato))
+    .map(a => `<option value="${esc(a.id)}">${datoKort(a.dato)} · ${esc(a.titel)}</option>`)
+    .join('');
+
+  ['mt-arr','mb-arr-select'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = opts || '<option>Ingen kommende arrangementer</option>';
+  });
+
+  // Vælg aktivt arrangement i modal hvis relevant
+  if (aktivArrId) {
+    const mt = document.getElementById('mt-arr');
+    if (mt) mt.value = aktivArrId;
+  }
+}
+
+async function gennemfoerManuelTilm() {
+  const arrId  = document.getElementById('mt-arr')?.value;
+  const navn   = document.getElementById('mt-navn')?.value?.trim();
+  const email  = document.getElementById('mt-email')?.value?.trim();
+  const virk   = document.getElementById('mt-virk')?.value?.trim();
+  const antal  = parseInt(document.getElementById('mt-antal')?.value) || 1;
+  const tlf    = document.getElementById('mt-tlf')?.value?.trim();
+  const komm   = document.getElementById('mt-komm')?.value?.trim();
+  const sendBekr = document.getElementById('mt-send-bekr')?.checked;
+
+  if (!arrId || !navn || !email || !virk) {
+    visStatus('mt-status', 'Udfyld alle påkrævede felter.', 'fejl');
+    return;
+  }
+
+  visStatus('mt-status', 'Registrerer…', 'info');
+  try {
+    const arr = alleArr.find(a => a.id === arrId);
+    const r = await adminFetch({
+      action: 'adminManuelTilmeld',
+      arrId, arrTitel: arr?.titel||'', navn, email, virk, antal, tlf, komm, sendBekr
+    });
+    if (!r.ok) throw new Error(r.fejl || 'Registrering fejlede');
+    visStatus('mt-status', '✓ Tilmelding registreret' + (sendBekr ? ' — bekræftelse sendt' : ''), 'ok');
+    // Nulstil og opdater
+    document.getElementById('mt-navn').value = '';
+    document.getElementById('mt-email').value = '';
+    document.getElementById('mt-virk').value = '';
+    document.getElementById('mt-antal').value = '1';
+    document.getElementById('mt-tlf').value = '';
+    document.getElementById('mt-komm').value = '';
+    await hentAlleTilm();
+    if (aktivArrId) renderDeltagertabel(aktivArrId);
+    setTimeout(() => lukModal('modal-manuel-tilm'), 2000);
+  } catch(e) {
+    visStatus('mt-status', 'Fejl: ' + e.message, 'fejl');
+  }
+}
+
+/* ── Afmelding ── */
+function visAfmeldModal(arrId, email, navn) {
+  afmeldData = { arrId, email, navn };
+  document.getElementById('afmeld-info').textContent =
+    `Afmeld ${navn} (${email}) fra ${alleArr.find(a=>a.id===arrId)?.titel||arrId}?`;
+  document.getElementById('afmeld-modal-status').style.display = 'none';
+  aabneModal('modal-afmeld');
+}
+
+async function gennemfoerAdminAfmeld() {
+  const { arrId, email, navn } = afmeldData;
+  const sendMail = document.getElementById('afmeld-send-mail')?.checked;
+  visStatus('afmeld-modal-status', 'Afmelder…', 'info');
+  try {
+    const r = await adminFetch({ action: 'adminAfmeld', arrId, email, sendMail });
+    if (!r.ok) throw new Error(r.fejl || 'Afmelding fejlede');
+    visStatus('afmeld-modal-status', '✓ Afmeldt' + (sendMail ? ' — mail sendt' : ''), 'ok');
+    await hentAlleTilm();
+    if (aktivArrId) renderDeltagertabel(aktivArrId);
+    setTimeout(() => lukModal('modal-afmeld'), 1800);
+  } catch(e) {
+    visStatus('afmeld-modal-status', 'Fejl: ' + e.message, 'fejl');
+  }
+}
+
+/* ── Send besked til deltagerliste ── */
+function visMailTilDeltModal() {
+  if (!aktivArrId) return;
+  document.getElementById('modal-mail-titel').textContent = 'Send besked til: ' + aktivArrTitel;
+  document.getElementById('delt-mail-emne').value = '';
+  document.getElementById('delt-mail-indhold').value = '';
+  document.getElementById('delt-mail-status').style.display = 'none';
+  aabneModal('modal-mail-delt');
+}
+
+async function sendMailTilDelt() {
+  const emne    = document.getElementById('delt-mail-emne')?.value?.trim();
+  const indhold = document.getElementById('delt-mail-indhold')?.value?.trim();
+  const kanal   = document.getElementById('delt-mail-kanal')?.value;
+  if (!emne || !indhold) {
+    visStatus('delt-mail-status', 'Udfyld emne og besked.', 'fejl');
+    return;
+  }
+  visStatus('delt-mail-status', 'Sender…', 'info');
+  try {
+    const r = await adminFetch({
+      action: 'adminSendManuelBesked',
+      maalgruppe: 'arr', arrId: aktivArrId,
+      emne, indhold, kanal
+    });
+    if (!r.ok) throw new Error(r.fejl);
+    visStatus('delt-mail-status', `✓ Sendt til ${r.modtagere||0} modtagere`, 'ok');
+    setTimeout(() => lukModal('modal-mail-delt'), 2000);
+  } catch(e) {
+    visStatus('delt-mail-status', 'Fejl: ' + e.message, 'fejl');
+  }
+}
+
+/* ── Export CSV ── */
+function exportCsv(type) {
+  let rader = [];
+  const header = ['Navn','Virksomhed','E-mail','Antal','Telefon','Arrangement','Dato','Status','Tilmeldt'];
+
+  if (type === 'arr' && aktivArrId) {
+    const arr = alleArr.find(a => a.id === aktivArrId);
+    rader = alleTilm
+      .filter(t => t.arrId === aktivArrId && t.status !== 'afmeldt')
+      .map(t => [t.navn||'',t.virksomhed||t.virk||'',t.email||'',t.antal||1,t.tlf||'',arr?.titel||aktivArrId,arr?.dato||'',t.status||'',t.tilmeldtDato||'']);
+  } else if (type === 'venteliste') {
+    rader = alleTilm
+      .filter(t => t.status === 'venteliste')
+      .map(t => {
+        const arr = alleArr.find(a => a.id === t.arrId);
+        return [t.navn||'',t.virksomhed||t.virk||'',t.email||'',t.antal||1,t.tlf||'',arr?.titel||t.arrId,arr?.dato||'',t.status||'',t.tilmeldtDato||''];
+      });
+  } else {
+    rader = alleTilm
+      .filter(t => t.status !== 'afmeldt')
+      .map(t => {
+        const arr = alleArr.find(a => a.id === t.arrId);
+        return [t.navn||'',t.virksomhed||t.virk||'',t.email||'',t.antal||1,t.tlf||'',arr?.titel||t.arrId,arr?.dato||'',t.status||'',t.tilmeldtDato||''];
+      });
+  }
+
+  const csvIndhold = [header, ...rader]
+    .map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(';'))
+    .join('\n');
+
+  const BOM = '﻿';
+  const blob = new Blob([BOM + csvIndhold], { type: 'text/csv;charset=utf-8;' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url;
+  a.download = `lyg-tilmeldinger-${type}-${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function udskrivListe() {
+  window.print();
+}
+
+/* ================================================================
+   ARRANGEMENTER PANEL
+   ================================================================ */
+async function syncArr() {
+  visStatus('arr-sync-status', 'Henter fra Google Sheets…', 'info');
+  try {
+    const r = await adminFetch({ action: 'adminHentArr' });
+    if (!r.ok) throw new Error(r.fejl);
+    alleArr = r.arr || [];
+    visStatus('arr-sync-status', `✓ Hentet ${alleArr.length} arrangementer`, 'ok');
+    visArrPanel();
+  } catch(e) {
+    visStatus('arr-sync-status', 'Fejl: ' + e.message, 'fejl');
+  }
+}
+
+function visArrPanel() {
+  const idag = new Date().toISOString().slice(0,10);
+  const el   = document.getElementById('arr-liste-panel');
+  if (!el) return;
+  if (!alleArr.length) { el.innerHTML = '<p class="henter">Ingen arrangementer fundet.</p>'; return; }
+
+  el.innerHTML = alleArr
+    .sort((a,b) => a.dato.localeCompare(b.dato))
+    .map(a => {
+      const afholdt = a.dato < idag;
+      const tilm = alleTilm.filter(t => t.arrId === a.id && t.status === 'aktiv');
+      const optaget = tilm.reduce((s,t) => s + (parseInt(t.antal)||1), 0);
+      return `
+      <div class="arkiv-rad" style="${afholdt?'opacity:.6':''}">
+        <div class="arkiv-dato">${datoKort(a.dato)}</div>
+        <div class="arkiv-titel">${esc(a.titel)} ${a.status==='aflyst'?'<span class="badge badge-roed">Aflyst</span>':''}</div>
+        <div class="arkiv-ant">${optaget}/${a.maks||'∞'} tilmeldte</div>
+        ${!afholdt?`<button class="knap-sek knap-sm" onclick="navTilTilm('${esc(a.id)}')">Se tilmeldinger</button>`:''}
+      </div>`;
+    }).join('');
+}
+
+function navTilTilm(arrId) {
+  document.querySelectorAll('.anav-tab')[0].click();
+  setTimeout(() => visDeltagerliste(arrId, alleArr.find(a=>a.id===arrId)?.titel||arrId), 100);
+}
+
+/* ================================================================
+   KOMMUNIKATION
+   ================================================================ */
+
+/* ── Pop-up ── */
+async function indlaesPopupIndstillinger() {
+  try {
+    const r = await adminFetch({ action: 'adminHentPopupKonfig' });
+    if (!r.ok) return;
+    const cfg = r.konfig || {};
+    document.getElementById('popup-aktiv-cb').checked = !!cfg.aktiv;
+    document.getElementById('popup-aktiv-label').textContent = cfg.aktiv ? 'Aktiv' : 'Deaktiveret';
+    if (cfg.tilstand) document.getElementById('popup-tilstand').value = cfg.tilstand;
+    if (cfg.manuel_titel) document.getElementById('popup-manuel-titel').value = cfg.manuel_titel;
+    if (cfg.manuel_tekst) document.getElementById('popup-manuel-tekst').value = cfg.manuel_tekst;
+    if (cfg.manuel_link) document.getElementById('popup-manuel-link').value = cfg.manuel_link;
+    if (cfg.manuel_linktekst) document.getElementById('popup-manuel-linktekst').value = cfg.manuel_linktekst;
+    if (cfg.fra_dato) document.getElementById('popup-fra-dato').value = cfg.fra_dato;
+    if (cfg.til_dato) document.getElementById('popup-til-dato').value = cfg.til_dato;
+    if (cfg.vis_en_gang !== undefined) document.getElementById('popup-vis-en-gang').value = cfg.vis_en_gang ? '1' : '0';
+    if (cfg.forsinkelse !== undefined) document.getElementById('popup-forsinkelse').value = cfg.forsinkelse;
+    opdaterPopupVisning();
+  } catch {}
+}
+
+function opdaterPopupVisning() {
+  const tilstand = document.getElementById('popup-tilstand')?.value;
+  const manuelFelter = document.getElementById('popup-manuel-felter');
+  if (manuelFelter) manuelFelter.style.display = tilstand === 'manuel' ? 'block' : 'none';
+  opdaterPopupPreview();
+}
+
+function opdaterPopupPreview() {
+  opdaterPopupVisning();
+  const preview = document.getElementById('popup-preview');
+  if (!preview) return;
+  preview.style.display = 'block';
+  const tilstand = document.getElementById('popup-tilstand')?.value;
+  if (tilstand === 'manuel') {
+    const titel = document.getElementById('popup-manuel-titel')?.value || '—';
+    const tekst = document.getElementById('popup-manuel-tekst')?.value || '';
+    document.getElementById('pp-eyebrow').textContent = 'Besked fra Erhvervsklubben';
+    document.getElementById('pp-titel').textContent   = titel;
+    document.getElementById('pp-dato').textContent    = tekst.substring(0,80);
+  } else {
+    const idag = new Date().toISOString().slice(0,10);
+    const naest = alleArr.find(a => a.dato >= idag && a.status !== 'aflyst');
+    document.getElementById('pp-eyebrow').textContent = 'Næste arrangement';
+    document.getElementById('pp-titel').textContent   = naest?.titel || '—';
+    document.getElementById('pp-dato').textContent    = naest ? datoKort(naest.dato) : '—';
+  }
+}
+
+async function gemPopupIndstillinger() {
+  const konfig = {
+    aktiv:            document.getElementById('popup-aktiv-cb')?.checked,
+    tilstand:         document.getElementById('popup-tilstand')?.value,
+    manuel_titel:     document.getElementById('popup-manuel-titel')?.value?.trim(),
+    manuel_tekst:     document.getElementById('popup-manuel-tekst')?.value?.trim(),
+    manuel_link:      document.getElementById('popup-manuel-link')?.value?.trim(),
+    manuel_linktekst: document.getElementById('popup-manuel-linktekst')?.value?.trim(),
+    fra_dato:         document.getElementById('popup-fra-dato')?.value,
+    til_dato:         document.getElementById('popup-til-dato')?.value,
+    vis_en_gang:      document.getElementById('popup-vis-en-gang')?.value === '1',
+    forsinkelse:      parseInt(document.getElementById('popup-forsinkelse')?.value) || 2,
+  };
+  visStatus('popup-status', 'Gemmer…', 'info');
+  try {
+    const r = await adminFetch({ action: 'adminGemPopupKonfig', konfig });
+    if (!r.ok) throw new Error(r.fejl);
+    visStatus('popup-status', '✓ Pop-up indstillinger gemt', 'ok');
+    document.getElementById('popup-aktiv-label').textContent = konfig.aktiv ? 'Aktiv' : 'Deaktiveret';
+  } catch(e) {
+    visStatus('popup-status', 'Fejl: ' + e.message, 'fejl');
+  }
+}
+
+function visPopupPreviewAdmin() {
+  opdaterPopupPreview();
+  document.getElementById('popup-preview').scrollIntoView({ behavior:'smooth' });
+}
+
+/* ── Bjælke ── */
+function opdaterBjaelkePreview() {
+  const tekst = document.getElementById('bjaelke-override-tekst')?.value;
+  const prev  = document.getElementById('bjaelke-preview');
+  if (prev) prev.textContent = tekst || 'NÆSTE ARRANGEMENT · — · —';
+}
+
+async function gemBjaelkeIndstillinger() {
+  const override = document.getElementById('bjaelke-override-cb')?.checked;
+  const tekst    = document.getElementById('bjaelke-override-tekst')?.value?.trim();
+  visStatus('bjaelke-status', 'Gemmer…', 'info');
+  try {
+    const r = await adminFetch({ action: 'adminGemBjaelkeKonfig', override, tekst });
+    if (!r.ok) throw new Error(r.fejl);
+    visStatus('bjaelke-status', '✓ Bjælke-indstillinger gemt', 'ok');
+  } catch(e) {
+    visStatus('bjaelke-status', 'Fejl: ' + e.message, 'fejl');
+  }
+}
+
+/* ── Push ── */
+async function hentPushStatus() {
+  const el = document.getElementById('push-cf-status');
+  try {
+    const r = await adminFetch({ action: 'adminHentPushStatus' });
+    if (el) el.innerHTML = r.konfigureret
+      ? `<span class="push-status-ind push-ok">✓ CF Worker konfigureret — ${r.url||''}</span>`
+      : `<span class="push-status-ind push-ej">⚠ CF Worker ikke konfigureret — sæt pushWorkerUrl i app.js</span>`;
+  } catch {
+    if (el) el.innerHTML = `<span class="push-status-ind push-ej">⚠ Kunne ikke hente push-status</span>`;
+  }
+}
+
+async function hentPushAbonnenter() {
+  const el = document.getElementById('push-abonnenter-vis');
+  if (el) el.innerHTML = '<span class="loader"></span> Henter…';
+  try {
+    const r = await adminFetch({ action: 'adminHentPushAbonnenter' });
+    if (!r.ok) throw new Error(r.fejl);
+    if (!r.abonnenter?.length) {
+      el.innerHTML = '<p style="color:var(--muted);font-size:.82rem">Ingen aktive push-abonnementer.</p>';
+      return;
+    }
+    el.innerHTML = `<p style="font-size:.82rem;color:var(--txt2)"><strong>${r.abonnenter.length}</strong> aktive abonnementer</p>`;
+  } catch(e) {
+    if (el) el.innerHTML = `<p style="color:var(--err);font-size:.82rem">Fejl: ${esc(e.message)}</p>`;
+  }
+}
+
+async function sendPushBesked() {
+  const titel  = document.getElementById('push-titel')?.value?.trim();
+  const besked = document.getElementById('push-besked')?.value?.trim();
+  const link   = document.getElementById('push-link')?.value?.trim();
+  if (!besked) { visStatus('push-send-status', 'Skriv en besked.', 'fejl'); return; }
+  visStatus('push-send-status', 'Sender push…', 'info');
+  try {
+    const r = await adminFetch({ action: 'adminSendPush', titel: titel||'LYG Erhvervsklub', besked, link });
+    if (!r.ok) throw new Error(r.fejl);
+    visStatus('push-send-status', `✓ Push sendt til ${r.pushSendt||0} abonnenter`, 'ok');
+  } catch(e) {
+    visStatus('push-send-status', 'Fejl: ' + e.message, 'fejl');
+  }
+}
+
+async function sendPushTest() {
+  const besked = document.getElementById('push-besked')?.value?.trim() || 'Testbesked fra LYG Erhvervsklub';
+  visStatus('push-send-status', 'Sender testbesked…', 'info');
+  try {
+    const r = await adminFetch({ action: 'adminSendTestBesked', emne: 'Push-test', indhold: besked, kanal: 'push', type: 'manuel' });
+    if (!r.ok) throw new Error(r.fejl);
+    visStatus('push-send-status', `✓ Testbesked sendt`, 'ok');
+  } catch(e) {
+    visStatus('push-send-status', 'Fejl: ' + e.message, 'fejl');
+  }
+}
+
+/* ── Manuel besked ── */
+document.addEventListener('DOMContentLoaded', () => {
+  const maalgruppeEl = document.getElementById('mb-maalgruppe');
+  if (maalgruppeEl) {
+    maalgruppeEl.addEventListener('change', () => {
+      const arrRow = document.getElementById('mb-arr-row');
+      if (arrRow) arrRow.style.display = maalgruppeEl.value === 'arr' ? 'block' : 'none';
+    });
+  }
+});
+
+async function sendManuelBesked() {
+  const maalgruppe = document.getElementById('mb-maalgruppe')?.value;
+  const arrId      = document.getElementById('mb-arr-select')?.value;
+  const kanal      = document.getElementById('mb-kanal')?.value;
+  const emne       = document.getElementById('mb-emne')?.value?.trim();
+  const indhold    = document.getElementById('mb-indhold')?.value?.trim();
+  if (!emne || !indhold) { visStatus('mb-status','Udfyld emne og indhold.','fejl'); return; }
+  visStatus('mb-status','Sender…','info');
+  try {
+    const r = await adminFetch({ action:'adminSendManuelBesked', maalgruppe, arrId, emne, indhold, kanal });
+    if (!r.ok) throw new Error(r.fejl);
+    visStatus('mb-status', `✓ Sendt til ${r.modtagere||0} (${r.emailSendt||0} e-mails, ${r.pushSendt||0} push)`, 'ok');
+  } catch(e) { visStatus('mb-status','Fejl: '+e.message,'fejl'); }
+}
+
+async function sendTestBesked() {
+  const emne    = document.getElementById('mb-emne')?.value?.trim() || 'Testbesked';
+  const indhold = document.getElementById('mb-indhold')?.value?.trim() || 'Testindhold';
+  const kanal   = document.getElementById('mb-kanal')?.value;
+  visStatus('mb-status','Sender testbesked…','info');
+  try {
+    const r = await adminFetch({ action:'adminSendTestBesked', emne, indhold, kanal, type:'manuel' });
+    if (!r.ok) throw new Error(r.fejl);
+    visStatus('mb-status','✓ Testbesked afsendt','ok');
+  } catch(e) { visStatus('mb-status','Fejl: '+e.message,'fejl'); }
+}
+
+/* ── Historik ── */
+async function hentHistorik() {
+  const el = document.getElementById('historik-vis');
+  if (el) el.innerHTML = '<span class="loader"></span> Henter…';
+  try {
+    const r = await adminFetch({ action: 'adminHentEmailHistorik' });
+    if (!r.ok) throw new Error(r.fejl);
+    if (!r.historik?.length) {
+      el.innerHTML = '<p style="color:var(--muted);font-size:.82rem">Ingen udsendelser endnu.</p>';
+      return;
+    }
+    el.innerHTML = r.historik.slice(0,20).map(h => `
+      <div class="arkiv-rad">
+        <div class="arkiv-dato">${datoKort(h.dato||h.ts||'')}</div>
+        <div class="arkiv-titel">${esc(h.emne||h.titel||'—')}</div>
+        <div class="arkiv-ant">${h.modtagere||0} modtagere · ${esc(h.kanal||'email')}</div>
+      </div>`).join('');
+  } catch(e) {
+    if (el) el.innerHTML = `<p style="color:var(--err);font-size:.82rem">Fejl: ${esc(e.message)}</p>`;
+  }
+}
+
+/* ================================================================
+   ARKIV
+   ================================================================ */
+async function hentArkiv() {
+  const el = document.getElementById('arkiv-liste');
+  if (!el) return;
+  const idag = new Date().toISOString().slice(0,10);
+  const afholdte = alleArr
+    .filter(a => a.dato < idag)
+    .sort((a,b) => b.dato.localeCompare(a.dato));
+
+  if (!afholdte.length) {
+    el.innerHTML = '<p style="color:var(--muted);font-size:.82rem">Ingen afholdte arrangementer.</p>';
+    return;
+  }
+  el.innerHTML = afholdte.map(a => {
+    const tilm = alleTilm.filter(t => t.arrId === a.id && t.status === 'aktiv');
+    const optaget = tilm.reduce((s,t) => s + (parseInt(t.antal)||1), 0);
+    return `
+    <div class="arkiv-rad">
+      <div class="arkiv-dato">${datoKort(a.dato)}</div>
+      <div class="arkiv-titel">${esc(a.titel)}</div>
+      <div class="arkiv-ant">${optaget} deltagere</div>
+      <button class="knap-sek knap-sm" onclick="visDeltagerliste('${esc(a.id)}','${esc(a.titel)}');document.querySelectorAll('.anav-tab')[0].click()">
+        Se deltagerliste
+      </button>
+    </div>`;
+  }).join('');
+}
+
+/* ================================================================
+   INDSTILLINGER
+   ================================================================ */
+function visInstillinger() {
+  const scriptOk = !SCRIPT_URL.startsWith('INDSÆT');
+  document.getElementById('inst-script-status').innerHTML =
+    scriptOk ? `<span style="color:var(--ok)">✅ Konfigureret</span>` : `<span style="color:var(--err)">⚠️ Ikke konfigureret</span>`;
+  document.getElementById('inst-email').textContent = adminEmail || '—';
+}
+
+/* ================================================================
+   INIT
+   ================================================================ */
+window.addEventListener('load', () => {
+  adminToken = localStorage.getItem('ek_admin_token');
+  adminEmail = localStorage.getItem('ek_admin_email');
+  const navn = localStorage.getItem('ek_admin_navn');
+
+  if (adminToken && adminEmail) {
+    visAdmin(navn || adminEmail, adminEmail);
+  }
+
+  // Luk modaler ved ESC
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.modal-backdrop.aktiv').forEach(m => m.classList.remove('aktiv'));
+    }
+  });
+
+  // Luk modaler ved klik på backdrop
+  document.querySelectorAll('.modal-backdrop').forEach(m => {
+    m.addEventListener('click', e => {
+      if (e.target === m) m.classList.remove('aktiv');
+    });
+  });
 });
 </script>
 
+<!-- Google Identity Services -->
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 </body>
 </html>

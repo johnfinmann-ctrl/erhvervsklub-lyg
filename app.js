@@ -1,6 +1,16 @@
 /* ================================================================
-   LYNGBYGAARD ERHVERVSKLUB — app.js v8.9.2
+   LYNGBYGAARD ERHVERVSKLUB — app.js v9.2.0
    Al konfiguration samlet øverst. Ret her – ingen andre steder.
+
+   CHANGELOG v9.2:
+   · Pop-up: eksklusivt design, næste arr automatisk, admin-styret
+   · Push: komplet Web Push med VAPID, tilmelding/afmelding, offline
+   · Admin kommunikationsmodul: popup + bjælke + push + historik
+   · Arrangementsmodul: navn, virksomhed, e-mail, antal deltagere
+   · Realtids ledige pladser, anti-dobbelttilmelding, venteliste
+   · Export til CSV, deltagerlister, afsend arr-mails til deltagere
+   · Mine arrangementer via personlig sikker adgang
+   · Premium Editorial Edition bevaret
 
    CHANGELOG v8.9:
    · 10 officielle arrangementer for sæson 2027
@@ -539,6 +549,14 @@ function pgForside(params = {}) {
 
   </div><!-- /forside-pc-grid -->
 
+  <!-- Premium guldbølge separator -->
+  <div class="hero-gold-wave" aria-hidden="true">
+    <svg viewBox="0 0 1440 60" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M0,30 C240,55 480,5 720,30 C960,55 1200,5 1440,30 L1440,60 L0,60 Z" fill="rgba(184,151,58,0.13)"/>
+      <path d="M0,40 C200,20 400,55 720,38 C1000,22 1200,52 1440,40 L1440,60 L0,60 Z" fill="rgba(184,151,58,0.07)"/>
+    </svg>
+  </div>
+
   <!-- Kompakte genveje — 3 primære indgange -->
   <div class="forside-genveje">
     <button class="forside-genvej" onclick="navTil('kalender')">
@@ -559,6 +577,27 @@ function pgForside(params = {}) {
       </span>
       <span>Company Day</span>
     </button>
+  </div>
+
+  <!-- Erhvervsnetværk — mørkegrøn premium sektion -->
+  <div class="ek-net-sek">
+    <div class="ek-net-corner tl"></div><div class="ek-net-corner tr"></div>
+    <div class="ek-net-corner bl"></div><div class="ek-net-corner br"></div>
+    <div class="ek-net-layout">
+      <img src="${CONFIG.billeder.ek}" alt="Erhvervsnetværk" class="ek-net-foto" onerror="this.style.display='none'">
+      <div class="ek-net-tekst">
+        <h2 class="ek-net-h">Stærke relationer.<br><span class="guld-tekst">Nye muligheder.</span></h2>
+        <p class="ek-net-p">Over 100 virksomheder samlet i ét stærkt erhvervsnetværk på Lyngbygaard.</p>
+        <div class="ek-net-virk-chips">
+          <span class="ek-net-virk-chip">Grundfos</span>
+          <span class="ek-net-virk-chip">Rambøll</span>
+          <span class="ek-net-virk-chip">Norlys</span>
+          <span class="ek-net-virk-chip">PFA Pension</span>
+          <span class="ek-net-virk-chip">+96 mere</span>
+        </div>
+        <button class="knap-p" onclick="navTil('om')" style="margin-top:1rem">Se erhvervsnetværket →</button>
+      </div>
+    </div>
   </div>
 
   <!-- Push-notifikationer (kun hvis konfigureret) -->
@@ -586,7 +625,7 @@ function pgForside(params = {}) {
       </div>
       <div class="footer-credit-blok">
         <span>Udviklet af <a href="https://nordic-operations.dk" target="_blank" rel="noopener">Nordic Operations</a></span>
-        <span class="footer-ver">v8.9.2</span>
+        <span class="footer-ver">v9.2.0</span>
       </div>
     </div>
   </footer>
@@ -615,6 +654,20 @@ function heroSkift(idx) {
 }
 
 
+function toggleTourArr(id) {
+  const det = document.getElementById('tour-det-' + id);
+  if (!det) return;
+  const åben = det.style.display !== 'none';
+  // Luk alle andre
+  document.querySelectorAll('[id^="tour-det-"]').forEach(el => { el.style.display = 'none'; });
+  document.querySelectorAll('.tour-arr').forEach(el => el.classList.remove('valgt'));
+  if (!åben) {
+    det.style.display = 'block';
+    const row = document.getElementById('arr-' + id);
+    if (row) { row.classList.add('valgt'); row.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+  }
+}
+
 function hentForsideTilmelding() {
   // Vis push-sektion kun hvis CF Worker er konfigureret
   const pushSek = document.getElementById('push-sektion');
@@ -622,6 +675,35 @@ function hentForsideTilmelding() {
     pushSek.style.display = 'block';
     opdaterPushKnap();
   }
+  // Start Animated Lower Third
+  lowerThirdInit();
+}
+
+/* Animated Lower Third — vises én gang ved app-start (mobil/tablet) */
+let _ltVist = false;
+function lowerThirdInit() {
+  // Kun mobil/tablet (skjult via CSS på pc), kun én gang per session
+  if (_ltVist || window.matchMedia('(min-width:1024px)').matches) return;
+  const naest = naestArr();
+  if (!naest) return;
+  _ltVist = true;
+  const dage = dageHidtil(naest.dato);
+  const dagTekst = dage === 0 ? 'I DAG' : dage === 1 ? 'OM 1 DAG' : `OM ${dage} DAGE`;
+  const lt = document.createElement('div');
+  lt.className = 'lower-third';
+  lt.id = 'lower-third';
+  lt.innerHTML = `
+    <div class="lt-indre">
+      <div class="lt-stripe"></div>
+      <div class="lt-tekst">
+        <span class="lt-label">NÆSTE ARRANGEMENT · <strong>${dagTekst}</strong></span>
+        <span class="lt-titel">${esc(naest.titel)}</span>
+      </div>
+      <button class="lt-luk" onclick="document.getElementById('lower-third')?.remove()" aria-label="Luk">×</button>
+    </div>`;
+  document.body.appendChild(lt);
+  // Fjern automatisk efter 7 sekunder
+  setTimeout(() => { const el = document.getElementById('lower-third'); if (el) el.style.opacity = '0'; setTimeout(() => { document.getElementById('lower-third')?.remove(); }, 500); }, 7000);
 }
 
 /* ================================================================
@@ -635,64 +717,78 @@ function pgKalender(params = {}) {
   const kommende = arr.filter(a => a.dato >= idag).sort((a,b) => a.dato.localeCompare(b.dato));
   const afholdte = arr.filter(a => a.dato < idag).sort((a,b) => b.dato.localeCompare(a.dato));
 
+  const naestId = naestArr()?.id;
+
   return `
 <div class="side-kalender">
-  <div class="ph-hero" style="background-image:url('./images/lyg-bane-soe-bunker.jpg')">
-    <div class="ph-hero-indhold">
-      <h1>Årskalender 2027</h1>
-      <p>10 arrangementer — golf, netværk og oplevelser</p>
-    </div>
+
+  <!-- Premium dark green header -->
+  <div class="prem-hero">
+    <div class="prem-hero-deko" aria-hidden="true"></div>
+    <h1>Årskalender <span class="guld-tekst">2027</span></h1>
+    <p>10 arrangementer — golf, netværk og oplevelser</p>
   </div>
 
-  ${kommende.map(a => {
+  <!-- Tour Design kalender -->
+  <div class="tour-kal">
+    <div class="tour-kal-hd">
+      <span class="tour-kal-sæson">SÆSON 2027</span>
+      <span class="tour-kal-antal">${kommende.length} kommende</span>
+    </div>
+
+    ${kommende.map(a => {
     const dage = dageHidtil(a.dato);
     const tilmeldt = email && erTilmeldt(a.arrId || a.id, email);
     const fristen = a.frist && new Date().toISOString().slice(0,10) > a.frist;
+    const erNaest = a.id === naestId;
+    const datoObj = new Date(a.dato+'T12:00:00');
+    const typeKlasse = a.type && a.type.toLowerCase().includes('golf') ? 'golf' : a.type && a.type.toLowerCase().includes('netværk') ? 'netvaerk' : 'oplevelse';
     return `
-    <div class="arr-kort ${params.id === a.id ? 'fremhaevet' : ''}" id="arr-${a.id}">
-      <div class="ak-top">
-        <div class="ak-dato-boks">
-          <span class="ak-dag">${new Date(a.dato+'T12:00:00').getDate()}</span>
-          <span class="ak-mdr">${new Date(a.dato+'T12:00:00').toLocaleDateString('da-DK',{month:'long'})}</span>
-          <span class="ak-aar">${new Date(a.dato+'T12:00:00').getFullYear()}</span>
-        </div>
-        <div class="ak-info">
-          <span class="ak-type-badge">${esc(a.type)}</span>
-          <h2 class="ak-titel">${esc(a.titel)}</h2>
-          <div class="ak-meta">
-            ${a.tid && a.tid !== 'Information følger' ? `<span class="ak-meta-item"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> ${esc(a.tid)}</span>` : ''}
-            ${a.sted && a.sted !== 'Information følger' ? `<span class="ak-meta-item"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> ${esc(a.sted)}</span>` : ''}
-            ${a.maks ? `<span class="ak-meta-item"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> Maks ${a.maks} deltagere</span>` : ''}
-            ${a.datoSlut ? `<span class="ak-meta-item"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> Til ${datoKort(a.datoSlut)}</span>` : ''}
-          </div>
-        </div>
-        ${dage >= 0 && dage <= 7 ? `<span class="ak-haaster">${dage===0?'I DAG':`${dage}d`}</span>` : ''}
+    <div class="tour-arr ${erNaest ? 'naest' : ''} ${params.id === a.id ? 'valgt' : ''}" id="arr-${a.id}" onclick="toggleTourArr('${esc(a.id)}')">
+      <div class="tour-dato-boks">
+        <span class="tour-dato-dag">${datoObj.getDate()}</span>
+        <span class="tour-dato-mdr">${datoObj.toLocaleDateString('da-DK',{month:'short'}).toUpperCase()}</span>
       </div>
+      <div class="tour-type-stripe ${typeKlasse}"></div>
+      <div class="tour-arr-info">
+        <span class="tour-arr-type">${esc(a.type)}</span>
+        <h3 class="tour-arr-titel">${esc(a.titel)}</h3>
+        ${a.sted && a.sted !== 'Information følger' ? `<span class="tour-arr-sted">${esc(a.sted)}</span>` : ''}
+      </div>
+      <div class="tour-arr-højre">
+        ${erNaest ? `<span class="tour-ned-badge">NÆSTE</span>` : ''}
+        ${dage >= 0 && dage <= 7 && !erNaest ? `<span class="tour-ned-badge" style="background:var(--p3)">${dage===0?'I DAG':`${dage}D`}</span>` : ''}
+        ${tilmeldt ? `<span class="tour-tilmeldt-mark">✓</span>` : ''}
+        <svg class="tour-arr-pil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+    </div>
 
-      <p class="ak-besk">${esc(a.besk)}</p>
-
+    <div class="tour-arr-detalje" id="tour-det-${a.id}" style="display:none">
+      <p class="tour-det-besk">${esc(a.besk)}</p>
+      <div class="tour-det-meta">
+        ${a.tid && a.tid !== 'Information følger' ? `<span class="tour-det-item"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>${esc(a.tid)}</span>` : ''}
+        ${a.maks ? `<span class="tour-det-item"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Maks ${a.maks}</span>` : ''}
+        ${a.datoSlut ? `<span class="tour-det-item"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Til ${datoKort(a.datoSlut)}</span>` : ''}
+        ${a.pris && a.pris !== 'Information følger' ? `<span class="tour-det-item"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>${esc(a.pris)}</span>` : ''}
+      </div>
       ${a.frist ? `<div class="ak-frist ${fristen?'frist-udloebet':''}">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
         ${fristen ? 'Tilmeldingsfrist udløbet' : `Tilmeldingsfrist: ${datoStr(a.frist)}`}
       </div>` : ''}
-
-      ${a.pris && a.pris !== 'Information følger' ? `<div class="ak-pris"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg> ${esc(a.pris)}</div>` : ''}
-      ${a.pris === 'Information følger' ? `<div class="ak-pris info-folger"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> Information følger</div>` : ''}
-
-      <div class="ak-knapper">
+      <div class="tour-det-knapper">
         ${tilmeldt ? `
           <span class="tilmeldt-badge">✓ Tilmeldt</span>
-          <button class="knap-sek sm" onclick="visAfmeldDialog('${esc(a.id)}','${esc(a.titel)}')">Afmeld</button>
+          <button class="knap-sek sm" onclick="event.stopPropagation();visAfmeldDialog('${esc(a.id)}','${esc(a.titel)}')">Afmeld</button>
         ` : fristen ? `
           <span class="frist-badge">Tilmelding lukket</span>
         ` : a.aaben === true ? `
-          <button class="knap-p" onclick="navTil('tilmelding',{id:'${esc(a.id)}'})">Tilmeld dig</button>
+          <button class="knap-p" onclick="event.stopPropagation();navTil('tilmelding',{id:'${esc(a.id)}'})">Tilmeld dig</button>
         ` : `
           <span class="frist-badge">Information følger</span>
         `}
-        <button class="knap-sek sm" onclick="tilfoejKalender('${esc(a.id)}')">
+        <button class="knap-sek sm" onclick="event.stopPropagation();tilfoejKalender('${esc(a.id)}')">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-          Tilføj til kalender
+          Kalender
         </button>
       </div>
 
@@ -707,24 +803,29 @@ function pgKalender(params = {}) {
     </div>`;
   }).join('')}
 
+  </div><!-- /tour-kal -->
+
   ${afholdte.length ? `
   <div class="arkiv-sek">
-    <h2 class="sek-h" style="margin-top:2rem">Afholdte arrangementer 2027</h2>
+    <h2 class="sek-h" style="margin-top:2rem;padding:0 1rem">Afholdte arrangementer 2027</h2>
+    <div class="tour-kal" style="margin-top:.5rem">
     ${afholdte.map(a=>`
-    <div class="arr-kort arkiv-kort">
-      <div class="ak-top">
-        <div class="ak-dato-boks arkiv-dato">
-          <span class="ak-dag">${new Date(a.dato+'T12:00:00').getDate()}</span>
-          <span class="ak-mdr">${new Date(a.dato+'T12:00:00').toLocaleDateString('da-DK',{month:'short'})}</span>
-        </div>
-        <div class="ak-info">
-          <span class="ak-type-badge muted-badge">${esc(a.type)}</span>
-          <h2 class="ak-titel">${esc(a.titel)}</h2>
-          <span class="muted">📍 ${esc(a.sted)}</span>
-        </div>
+    <div class="tour-arr arkiv" onclick="this.querySelector('.tour-arr-detalje-ark') && (this.querySelector('.tour-arr-detalje-ark').style.display = this.querySelector('.tour-arr-detalje-ark').style.display==='none'?'block':'none')">
+      <div class="tour-dato-boks" style="opacity:.5">
+        <span class="tour-dato-dag">${new Date(a.dato+'T12:00:00').getDate()}</span>
+        <span class="tour-dato-mdr">${new Date(a.dato+'T12:00:00').toLocaleDateString('da-DK',{month:'short'}).toUpperCase()}</span>
+      </div>
+      <div class="tour-type-stripe" style="background:rgba(184,151,58,.25)"></div>
+      <div class="tour-arr-info">
+        <span class="tour-arr-type" style="opacity:.6">${esc(a.type)}</span>
+        <h3 class="tour-arr-titel" style="opacity:.7">${esc(a.titel)}</h3>
+        ${a.sted && a.sted !== 'Information følger' ? `<span class="tour-arr-sted" style="opacity:.5">${esc(a.sted)}</span>` : ''}
+      </div>
+      <div class="tour-arr-højre">
         <span class="ak-afholdt-badge">Afholdt</span>
       </div>
     </div>`).join('')}
+    </div>
   </div>` : ''}
 
   <div class="tidl-arr-link">
@@ -778,11 +879,10 @@ function pgTilmelding(params = {}) {
 
   return `
 <div class="side-tilmelding">
-  <div class="ph-hero" style="background-image:url('./images/lyg-bane-spillere-bunker.jpg')">
-    <div class="ph-hero-indhold">
-      <h1>Tilmeld dig</h1>
-      <p>Sikker plads til sæsonens 10 arrangementer — golf, netværk og oplevelser</p>
-    </div>
+  <div class="prem-hero">
+    <div class="prem-hero-deko" aria-hidden="true"></div>
+    <h1>Tilmeld dig</h1>
+    <p>Sikker plads til sæsonens 10 arrangementer — golf, netværk og oplevelser</p>
   </div>
 
   <div class="tilm-form-wrap">
@@ -991,15 +1091,28 @@ function pgOm(params = {}) {
   const medlemmer = hentMedlemsvirksomheder();
   return `
 <div class="side-om">
-  <div class="ph-hero" style="background-image:url('./images/ek-klubhus.jpg')">
-    <div class="ph-hero-indhold">
-      <h1>Om Erhvervsklubben</h1>
-      <p>Professionelle rammer. Uformelt fællesskab.</p>
-    </div>
+  <div class="prem-hero">
+    <div class="prem-hero-deko" aria-hidden="true"></div>
+    <h1>Om <span class="guld-tekst">Erhvervsklubben</span></h1>
+    <p>Professionelle rammer. Uformelt fællesskab.</p>
   </div>
 
-  <div class="om-sek">
-    <p class="om-tekst">Lyngbygaard Erhvervsklub samler virksomheder og beslutningstagere i Aarhus-regionen om relationer, netværk og golf. Med over 100 erhvervsmedlemmer er vi et af regionens stærkeste forretningsnetværk.</p>
+  <div class="om-ed-layout">
+
+    <!-- Erhvervsnetværk — editorial fremhævet med cirkulært billede -->
+    <div class="om-ed-netvaerk-sek">
+      <div class="om-ed-netvaerk-indre">
+        <img src="${CONFIG.billeder.ek}" alt="Erhvervsnetværk" class="om-ed-foto-cirkel" onerror="this.style.display='none'">
+        <div class="om-ed-netvaerk-tekst">
+          <h2>Stærke relationer.<br><span class="guld-tekst">Nye muligheder.</span></h2>
+          <p>Lyngbygaard Erhvervsklub samler virksomheder og beslutningstagere i Aarhus-regionen om relationer, netværk og golf. Med over 100 erhvervsmedlemmer er vi et af regionens stærkeste forretningsnetværk.</p>
+          <button class="knap-p" onclick="navTil('kontakt')">Bliv en del af netværket →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hvad vi tilbyder — magasin-kort-grid -->
+    <p class="mag-eyebrow" style="margin:1.5rem 0 .75rem">Hvad vi tilbyder</p>
     <div class="om-punkter">
       ${CONFIG.golfArrangementer.slice(0,4).map(g=>`
       <div class="om-punkt-kort">
@@ -1007,44 +1120,45 @@ function pgOm(params = {}) {
         <p>${esc(g.besk)}</p>
       </div>`).join('')}
     </div>
-  </div>
 
-  <!-- EK-Golf -->
-  <div class="om-sek">
-    <h2 class="sek-h">EK-Golf onsdage</h2>
-    <p class="om-tekst">Hvert år arrangerer Erhvervsklubben onsdagsgolf for alle niveauer. Uformelt, socialt og åbent for alle. Mød kollegaerne fra nabovirksomheden på fairwayen.</p>
-    <div class="ekgolf-info-grid">
-      <div class="ekgolf-kort"><span class="ek-ikon">📅</span><strong>Hvornår</strong><span>Onsdage i sæsonen</span></div>
-      <div class="ekgolf-kort"><span class="ek-ikon">⛳</span><strong>Niveau</strong><span>Alle niveauer</span></div>
-      <div class="ekgolf-kort"><span class="ek-ikon">📍</span><strong>Sted</strong><span>Lyngbygaard Golf</span></div>
-      <div class="ekgolf-kort"><span class="ek-ikon">📱</span><strong>Tilmelding</strong><span>Via GolfBox</span></div>
+    <!-- EK-Golf -->
+    <div class="om-sek" style="margin-top:1.5rem">
+      <h2 class="sek-h">EK-Golf onsdage</h2>
+      <p class="om-tekst">Hvert år arrangerer Erhvervsklubben onsdagsgolf for alle niveauer. Uformelt, socialt og åbent for alle. Mød kollegaerne fra nabovirksomheden på fairwayen.</p>
+      <div class="ekgolf-info-grid">
+        <div class="ekgolf-kort"><span class="ek-ikon">📅</span><strong>Hvornår</strong><span>Onsdage i sæsonen</span></div>
+        <div class="ekgolf-kort"><span class="ek-ikon">⛳</span><strong>Niveau</strong><span>Alle niveauer</span></div>
+        <div class="ekgolf-kort"><span class="ek-ikon">📍</span><strong>Sted</strong><span>Lyngbygaard Golf</span></div>
+        <div class="ekgolf-kort"><span class="ek-ikon">📱</span><strong>Tilmelding</strong><span>Via GolfBox</span></div>
+      </div>
+      <a href="${CONFIG.golfboxUrl}" target="_blank" rel="noopener" class="knap-p" style="display:inline-block;margin-top:1rem">Åbn GolfBox →</a>
     </div>
-    <a href="${CONFIG.golfboxUrl}" target="_blank" rel="noopener" class="knap-p" style="display:inline-block;margin-top:1rem">Åbn GolfBox →</a>
-  </div>
 
-  <!-- Bliv medlem -->
-  <div class="om-sek bliv-medl-sek">
-    <h2 class="sek-h">Bliv erhvervsmedlem</h2>
-    <p class="om-tekst">Kontakt os for at høre om mulighederne. Erhvervsmedlemskabet giver adgang til alle EK-arrangementer, EK-Golf og vores aktive netværk af 100+ virksomheder.</p>
-    <button class="knap-p" onclick="navTil('kontakt')">Kontakt os →</button>
-  </div>
-
-  <!-- Installér PWA -->
-  <div class="om-sek pwa-sek">
-    <h2 class="sek-h">Installér appen</h2>
-    ${visInstallVejledning()}
-  </div>
-
-  <!-- Medlemsvirksomheder -->
-  <div class="om-sek">
-    <h2 class="sek-h">Medlemsvirksomheder</h2>
-    <div class="medl-soeg">
-      <input type="search" id="medl-soeg-inp" class="input-felt" placeholder="Søg virksomhed…" oninput="filtrerMedlemmer(this.value)">
+    <!-- Bliv medlem -->
+    <div class="om-sek bliv-medl-sek" style="padding:1.25rem;margin-top:1rem">
+      <h2 class="sek-h">Bliv erhvervsmedlem</h2>
+      <p class="om-tekst">Kontakt os for at høre om mulighederne. Erhvervsmedlemskabet giver adgang til alle EK-arrangementer, EK-Golf og vores aktive netværk af 100+ virksomheder.</p>
+      <button class="knap-p" onclick="navTil('kontakt')">Kontakt os →</button>
     </div>
-    <div id="medl-liste" class="medl-grid">
-      ${renderMedlemmer(medlemmer)}
+
+    <!-- Installér PWA -->
+    <div class="om-sek pwa-sek">
+      <h2 class="sek-h">Installér appen</h2>
+      ${visInstallVejledning()}
     </div>
-  </div>
+
+    <!-- Medlemsvirksomheder -->
+    <div class="om-sek">
+      <h2 class="sek-h">Medlemsvirksomheder</h2>
+      <div class="medl-soeg">
+        <input type="search" id="medl-soeg-inp" class="input-felt" placeholder="Søg virksomhed…" oninput="filtrerMedlemmer(this.value)">
+      </div>
+      <div id="medl-liste" class="medl-grid">
+        ${renderMedlemmer(medlemmer)}
+      </div>
+    </div>
+
+  </div><!-- /om-ed-layout -->
 </div>`;
 }
 
@@ -1117,57 +1231,75 @@ const GOLF_IKONER = {
 function pgGolf(params = {}) {
   return `
 <div class="side-golf">
-  <div class="ph-hero" style="background-image:url('./images/lyg-golfer-udsving.jpg')">
-    <div class="ph-hero-indhold">
-      <h1>EK-Golf</h1>
-      <p>Golf og firmaarrangementer i professionelle rammer</p>
-    </div>
+  <div class="prem-hero">
+    <div class="prem-hero-deko" aria-hidden="true"></div>
+    <h1>EK-Golf</h1>
+    <p>Golf og firmaarrangementer i <span class="guld-tekst">professionelle rammer</span></p>
   </div>
 
-  <!-- EK-Golf onsdag — fremhævet -->
-  <div class="golf-intro-sek">
-    <div class="golf-intro-kort">
-      <div class="golf-intro-ikon">
+  <div class="mag-layout">
+
+    <!-- EK-Golf onsdag — editorial intro -->
+    <div class="golf-ek-intro-ed">
+      <div class="golf-ek-intro-ed-ikon">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
       </div>
-      <div class="golf-intro-tekst">
+      <div class="golf-ek-intro-ed-tekst">
         <h2>EK-Golf onsdage</h2>
         <p>Erhvervsklubbens uformelle onsdagsgolf er åben for alle niveauer — fra begynder til rutineret spiller. Socialt, afslappet og et fremragende sted at møde nye forretningsforbindelser på banen.</p>
-        <a href="${CONFIG.golfboxUrl}" target="_blank" rel="noopener" class="knap-p">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-          Book via GolfBox
-        </a>
+        <a href="${CONFIG.golfboxUrl}" target="_blank" rel="noopener" class="knap-p">Book via GolfBox →</a>
       </div>
     </div>
-  </div>
 
-  <!-- Firmaarrangementer — professionelle fotokort -->
-  <div class="golf-arr-sek">
-    <h2 class="sek-h">Firmaarrangementer</h2>
-    <p class="sek-p">Skræddersyede arrangementer på Lyngbygaard. Program og pris aftales individuelt — kontakt os for et uforpligtende tilbud.</p>
-    <div class="golf-foto-grid">
-      ${CONFIG.golfArrangementer.map(g => `
-      <div class="golf-foto-kort">
-        <div class="golf-foto-ikon-wrap">
-          ${GOLF_IKONER[g.id] || GOLF_IKONER['ga6']}
+    <!-- Company Day — editorial fremhævet sektion -->
+    <div class="company-day-sek">
+      <div class="company-day-inner">
+        <div>
+          <p class="company-day-eyebrow">Firmaarrangement</p>
+          <h2 class="company-day-h">Company Day<br><span class="guld-tekst">på Lyngbygaard</span></h2>
+          <p class="company-day-lead">En hel dag dedikeret til jeres virksomhed — med golf, forplejning og fællesskab i professionelle omgivelser. Program og pris aftales individuelt.</p>
+          <ul class="company-day-liste">
+            <li>Golf på Lyngbygaard-banen</li>
+            <li>Forplejning tilpasset jeres ønsker</li>
+            <li>Fleksibelt program — fra 10 til 100 deltagere</li>
+            <li>Professionel tilrettelæggelse</li>
+          </ul>
+          <button class="knap-p" onclick="navTil('kontakt')">Forespørg om Company Day →</button>
         </div>
-        <div class="golf-foto-indhold">
-          <h3 class="golf-foto-titel">${esc(g.titel)}</h3>
-          <p class="golf-foto-besk">${esc(g.besk)}</p>
-          <ul class="golf-foto-inkl">
+        <div class="company-day-foto-wrap">
+          <img src="${CONFIG.billeder.arr}" alt="Company Day på Lyngbygaard" onerror="this.style.display='none'">
+          <div class="company-day-foto-frame" aria-hidden="true"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Øvrige firmaarrangementer — magasin-kort-grid -->
+    <p class="mag-eyebrow" style="margin:1.5rem 0 .75rem">Alle firmaarrangementer</p>
+    <div class="mag-kort-grid">
+      ${CONFIG.golfArrangementer.map(g => `
+      <div class="mag-kort">
+        <div class="mag-kort-frame" aria-hidden="true"></div>
+        <div class="mag-kort-ikon-top">
+          ${GOLF_IKONER[g.id] || GOLF_IKONER['ga6']}
+          <div class="mag-kort-guld-stripe"></div>
+        </div>
+        <div class="mag-kort-indhold">
+          <h3 class="mag-kort-titel">${esc(g.titel)}</h3>
+          <p class="mag-kort-besk">${esc(g.besk)}</p>
+          <ul class="mag-kort-inkl">
             ${g.inkl.map(i=>`<li>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
               ${esc(i)}
             </li>`).join('')}
           </ul>
-          <button class="knap-p golf-foto-cta" onclick="navTil('kontakt')">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
-            Forespørg om ${esc(g.titel)}
-          </button>
+          <div class="mag-kort-cta">
+            <button class="knap-p" style="font-size:.82rem;padding:.45rem .9rem" onclick="navTil('kontakt')">Forespørg →</button>
+          </div>
         </div>
       </div>`).join('')}
     </div>
-  </div>
+
+  </div><!-- /mag-layout -->
 </div>`;
 }
 
@@ -1177,11 +1309,10 @@ function pgGolf(params = {}) {
 function pgSponsor(params = {}) {
   return `
 <div class="side-sponsor">
-  <div class="ph-hero" style="background-image:url('./images/lyg-bane-spillere-bunker.jpg')">
-    <div class="ph-hero-indhold">
-      <h1>Sponsorater</h1>
-      <p>Individuelt tilpassede erhvervspartnerskaber</p>
-    </div>
+  <div class="prem-hero">
+    <div class="prem-hero-deko" aria-hidden="true"></div>
+    <h1>Sponsorater</h1>
+    <p>Individuelt tilpassede <span class="guld-tekst">erhvervspartnerskaber</span></p>
   </div>
   <div class="sponsor-intro">
     <p>Sponsorater tilpasses individuelt. Priser og pakker aftales direkte med Lyngbygaard Erhvervsklub.</p>
@@ -1214,24 +1345,51 @@ function pgSponsor(params = {}) {
    ================================================================ */
 function pgNyheder(params = {}) {
   const nyheder = DB.get('ek_nyheder') || [];
+  const [topNyhed, ...resten] = nyheder;
   return `
 <div class="side-nyheder">
-  <div class="ph-hero" style="background-image:url('./images/lyg-brasserie-interioe.jpg')">
-    <div class="ph-hero-indhold">
-      <h1>Nyheder</h1>
-      <p>Seneste nyt fra Lyngbygaard Erhvervsklub</p>
-    </div>
+  <div class="prem-hero">
+    <div class="prem-hero-deko" aria-hidden="true"></div>
+    <h1>Nyheder</h1>
+    <p>Seneste nyt fra <span class="guld-tekst">Lyngbygaard Erhvervsklub</span></p>
   </div>
-  ${nyheder.length ? nyheder.map(n=>`
-  <div class="nyhed-kort">
-    <div class="nyhed-dato">${datoKort(n.dato||'')}</div>
-    <h2 class="nyhed-titel">${esc(n.titel)}</h2>
-    <p class="nyhed-tekst">${esc(n.tekst)}</p>
-    ${n.link ? `<a href="${esc(n.link)}" target="_blank" rel="noopener" class="knap-sek sm">Læs mere →</a>` : ''}
-  </div>`).join('') : `
-  <div class="ingen-nyheder">
-    <p class="muted">Ingen nyheder endnu. Kom tilbage snart.</p>
-  </div>`}
+
+  <div class="nyheder-ed-layout">
+    ${nyheder.length ? `
+    <!-- Top-artikel — editorial fremhævet -->
+    ${topNyhed ? `
+    <div class="nyheder-ed-top-artikel">
+      <div class="nyheder-ed-top-indhold">
+        <p class="nyheder-ed-kat">Seneste nyhed</p>
+        <h2 class="nyheder-ed-top-h">${esc(topNyhed.titel)}</h2>
+        <p class="nyheder-ed-dato">${datoKort(topNyhed.dato||'')}</p>
+        <p class="nyheder-ed-top-tekst">${esc(topNyhed.tekst)}</p>
+        ${topNyhed.link ? `<a href="${esc(topNyhed.link)}" target="_blank" rel="noopener" class="knap-p" style="display:inline-block">Læs mere →</a>` : ''}
+      </div>
+    </div>` : ''}
+
+    <!-- Øvrige nyheder — editorial kortgrid -->
+    ${resten.length ? `
+    <div class="nyheder-ed-liste">
+      ${resten.map(n=>`
+      <div class="nyheder-ed-kort">
+        <p class="nyheder-ed-kort-dato">${datoKort(n.dato||'')}</p>
+        <h3 class="nyheder-ed-kort-h">${esc(n.titel)}</h3>
+        <p class="nyheder-ed-kort-tekst">${esc(n.tekst)}</p>
+        ${n.link ? `<a href="${esc(n.link)}" target="_blank" rel="noopener" class="knap-sek sm" style="margin-top:.5rem;display:inline-block">Læs mere →</a>` : ''}
+      </div>`).join('')}
+    </div>` : ''}
+
+    ` : `
+    <!-- Tom tilstand — editorial -->
+    <div class="nyheder-ed-tom">
+      <div class="nyheder-ed-ikon">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" style="color:var(--g);opacity:.4"><path d="M4 22h14a2 2 0 0 0 2-2V7.5L14.5 2H6a2 2 0 0 0-2 2v4"/><polyline points="14 2 14 8 20 8"/><path d="M2 15h10"/><path d="M9 18l3-3-3-3"/></svg>
+      </div>
+      <p><strong>Nyheder er på vej.</strong><br>Kommende arrangementer, resultater og nyheder fra Erhvervsklubben publiceres her. Kom tilbage snart.</p>
+      <button class="knap-p" onclick="navTil('kalender')" style="margin-top:1rem">Se årets arrangementer →</button>
+    </div>`}
+  </div>
 </div>`;
 }
 
@@ -1241,11 +1399,10 @@ function pgNyheder(params = {}) {
 function pgKontakt(params = {}) {
   return `
 <div class="side-kontakt">
-  <div class="ph-hero" style="background-image:url('./images/lyg-bane-soe-aften.jpg')">
-    <div class="ph-hero-indhold">
-      <h1>Kontakt</h1>
-      <p>Vi svarer gerne på spørgsmål om erhvervsklubben</p>
-    </div>
+  <div class="prem-hero">
+    <div class="prem-hero-deko" aria-hidden="true"></div>
+    <h1>Kontakt</h1>
+    <p>Vi svarer gerne på <span class="guld-tekst">spørgsmål</span> om erhvervsklubben</p>
   </div>
   <div class="kontakt-grid">
     <div class="kontakt-info-sek">
@@ -1874,3 +2031,388 @@ function init() {
 }
 
 document.addEventListener('DOMContentLoaded', init);
+
+/* ================================================================
+   POP-UP v9.2.0
+   · Auto-viser næste arrangement (medmindre admin har slukket)
+   · Admin kan oprette manuel popup med start/slut-dato
+   · "Vis ikke igen" pr. arrangement-id (localStorage)
+   · Vises kun ved sideindlæsning – ikke ved SPA-navigation
+   ================================================================ */
+
+let _popupVist = false;
+
+async function initPopup() {
+  if (_popupVist) return;
+  try {
+    // Hent popup-konfiguration fra backend
+    let cfg = null;
+    if (!CONFIG.scriptUrl.startsWith('INDSÆT')) {
+      try {
+        const r = await scriptGet({ action: 'getPopupKonfig' });
+        if (r?.ok) cfg = r.konfig;
+      } catch {}
+    }
+
+    // Dato-filter: vis ikke uden for aktiv periode
+    if (cfg) {
+      const idag = new Date().toISOString().slice(0,10);
+      if (cfg.fra_dato && idag < cfg.fra_dato) return;
+      if (cfg.til_dato && idag > cfg.til_dato) return;
+      if (!cfg.aktiv) return;
+    }
+
+    const tilstand = cfg?.tilstand || 'auto';
+
+    if (tilstand === 'manuel' && cfg?.manuel_titel) {
+      const noegle = 'popup_vist_manuel_' + (cfg.manuel_titel||'').substring(0,20).replace(/\s/g,'');
+      const visEnGang = cfg.vis_en_gang !== false;
+      if (visEnGang && DB.get(noegle)) return;
+      _visPopup({
+        eyebrow:    'Besked fra Erhvervsklubben',
+        titel:      cfg.manuel_titel,
+        tekst:      cfg.manuel_tekst || '',
+        linkUrl:    cfg.manuel_link || '',
+        linkTekst:  cfg.manuel_linktekst || 'Læs mere',
+        noegle,
+        visEnGang
+      }, cfg?.forsinkelse ?? 2);
+    } else {
+      // Auto: vis næste arrangement
+      const naest = naestArr();
+      if (!naest) return;
+      const noegle = 'popup_vist_arr_' + naest.id;
+      const visEnGang = cfg?.vis_en_gang !== false;
+      if (visEnGang && DB.get(noegle)) return;
+      const ledige = naest.maks ? Math.max(0, parseInt(naest.maks) - (parseInt(naest.tilmeldte)||0)) : null;
+      _visPopup({
+        eyebrow:   'Næste arrangement',
+        titel:     naest.titel,
+        tekst:     naest.beskrivelse || '',
+        dateTekst: _datoKort(naest.dato),
+        pladser:   ledige,
+        maks:      parseInt(naest.maks) || 0,
+        arrId:     naest.id,
+        tilmeldUrl: '#tilmelding/' + naest.id,
+        noegle,
+        visEnGang
+      }, cfg?.forsinkelse ?? 3);
+    }
+  } catch {}
+}
+
+function _datoKort(iso) {
+  if (!iso) return '';
+  try {
+    const d = new Date(iso + 'T12:00:00');
+    return d.toLocaleDateString('da-DK', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+  } catch { return iso; }
+}
+
+function _visPopup(data, forsinkelsesSek) {
+  const indhold = document.getElementById('ek-popup-indhold');
+  if (!indhold) return;
+
+  // Opbyg indhold
+  let pladserHtml = '';
+  if (data.pladser !== undefined && data.maks) {
+    const pct = (data.maks - data.pladser) / data.maks;
+    const cls = pct >= 1 ? 'roed' : pct >= 0.75 ? 'lav' : 'ok';
+    const tekst = data.pladser === 0 ? 'Fuldt booket' : data.pladser + ' ledige pladser';
+    pladserHtml = `<div class="ek-popup-pladser pladser-badge ${cls}">${tekst}</div>`;
+  }
+  let ctaHtml = '';
+  if (data.arrId) {
+    ctaHtml = `<button class="ek-popup-cta" onclick="lukPopup(false);navTil('tilmelding',{id:'${data.arrId}'})">Tilmeld dig nu</button>`;
+  } else if (data.linkUrl) {
+    ctaHtml = `<a class="ek-popup-cta" href="${data.linkUrl}" target="_blank" rel="noopener">${data.linkTekst || 'Læs mere'}</a>`;
+  }
+
+  indhold.innerHTML = `
+    <div class="ek-popup-eyebrow">${data.eyebrow || ''}</div>
+    <div class="ek-popup-titre">${data.titel || ''}</div>
+    ${data.dateTekst ? `<div class="ek-popup-dato">${data.dateTekst}</div>` : ''}
+    ${data.tekst ? `<p style="font-size:.88rem;color:rgba(245,240,230,.75);margin:.5rem 0 .75rem">${data.tekst}</p>` : ''}
+    ${pladserHtml}
+    ${ctaHtml}`;
+
+  // Husk-nøgle i checkbox
+  const cb = document.getElementById('ek-popup-skjul-cb');
+  if (cb) cb.dataset.noegle = data.noegle || '';
+  if (cb) cb.checked = false;
+
+  // Gem ref til aktuel nøgle
+  _popupAktuelNoegle  = data.noegle || '';
+  _popupAktuelEnGang  = data.visEnGang !== false;
+
+  // Vis med forsinkelse
+  setTimeout(() => {
+    const backdrop = document.getElementById('ek-popup');
+    if (backdrop) {
+      backdrop.style.display = 'flex';
+      requestAnimationFrame(() => backdrop.classList.add('ek-popup-ind'));
+    }
+    _popupVist = true;
+  }, (forsinkelsesSek || 0) * 1000);
+}
+
+let _popupAktuelNoegle = '';
+let _popupAktuelEnGang = true;
+
+function lukPopup(gemValg) {
+  const backdrop = document.getElementById('ek-popup');
+  if (!backdrop) return;
+  backdrop.classList.remove('ek-popup-ind');
+  backdrop.classList.add('ek-popup-ud');
+  setTimeout(() => {
+    backdrop.style.display = 'none';
+    backdrop.classList.remove('ek-popup-ud');
+  }, 300);
+
+  if (gemValg && _popupAktuelEnGang) {
+    // Gem "vis ikke igen" uanset checkbox-status
+    if (_popupAktuelNoegle) DB.set(_popupAktuelNoegle, 1);
+  } else {
+    // Respektér checkbox
+    const cb = document.getElementById('ek-popup-skjul-cb');
+    if (cb?.checked && _popupAktuelNoegle) DB.set(_popupAktuelNoegle, 1);
+  }
+}
+
+/* ================================================================
+   ANTAL DELTAGERE-STEPPER (tilmelding v9.2)
+   ================================================================ */
+
+function antalStep(retning) {
+  const el = document.getElementById('tilm-antal-tal');
+  if (!el) return;
+  let val = parseInt(el.textContent) || 1;
+  val = Math.max(1, Math.min(20, val + retning));
+  el.textContent = val;
+  const hidden = document.getElementById('tilm-antal-hidden');
+  if (hidden) hidden.value = val;
+}
+
+function antalFraInput() {
+  const el  = document.getElementById('tilm-antal-tal');
+  const inp = document.getElementById('tilm-antal-hidden');
+  if (el && inp) el.textContent = Math.max(1, Math.min(20, parseInt(inp.value)||1));
+}
+
+/* ================================================================
+   MINE ARRANGEMENTER v9.2
+   · Brugeren indtaster sin e-mail → henter personlig liste
+   · Viser aktive tilmeldinger + afmeldingslink
+   ================================================================ */
+
+async function visMineArr() {
+  const modal = document.getElementById('mine-arr-modal');
+  if (!modal) {
+    // Opbyg modal dynamisk
+    const div = document.createElement('div');
+    div.id = 'mine-arr-modal';
+    div.className = 'mine-arr-modal';
+    div.innerHTML = `
+      <div class="mine-arr-panel" id="mine-arr-panel">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
+          <h2 style="font-size:1rem;font-weight:800;color:var(--p)">Mine arrangementer</h2>
+          <button onclick="lukMineArr()" style="background:none;border:none;font-size:1.3rem;cursor:pointer;color:var(--muted)">✕</button>
+        </div>
+        <div id="mine-arr-email-sek">
+          <p style="font-size:.88rem;color:var(--txt2);margin-bottom:.75rem">
+            Indtast din e-mail for at se dine tilmeldinger.
+          </p>
+          <div style="display:flex;gap:.5rem">
+            <input type="email" id="mine-arr-email" placeholder="din@email.dk"
+              style="flex:1;padding:.5rem .75rem;border:1px solid rgba(13,43,26,.2);border-radius:.4rem;font-size:.88rem"
+              onkeydown="if(event.key==='Enter')hentMineArr()">
+            <button class="knap-p" onclick="hentMineArr()">Hent</button>
+          </div>
+          <div id="mine-arr-status" style="font-size:.82rem;margin-top:.5rem;color:var(--muted)"></div>
+        </div>
+        <div id="mine-arr-liste" style="display:none;margin-top:1rem"></div>
+      </div>`;
+    document.body.appendChild(div);
+    div.addEventListener('click', e => { if (e.target === div) lukMineArr(); });
+  }
+  const m = document.getElementById('mine-arr-modal');
+  m.style.display = 'flex';
+  requestAnimationFrame(() => m.classList.add('mine-arr-aktiv'));
+  document.getElementById('mine-arr-email')?.focus();
+}
+
+function lukMineArr() {
+  const m = document.getElementById('mine-arr-modal');
+  if (!m) return;
+  m.classList.remove('mine-arr-aktiv');
+  setTimeout(() => { m.style.display = 'none'; }, 250);
+}
+
+async function hentMineArr() {
+  const emailEl = document.getElementById('mine-arr-email');
+  const status  = document.getElementById('mine-arr-status');
+  const liste   = document.getElementById('mine-arr-liste');
+  if (!emailEl || !status || !liste) return;
+  const email = emailEl.value.trim();
+  if (!email || !email.includes('@')) {
+    status.textContent = 'Indtast en gyldig e-mail.';
+    return;
+  }
+  status.textContent = 'Henter…';
+  try {
+    const r = await scriptFetch({ action:'getMineArr', email });
+    if (!r.ok) throw new Error(r.fejl || 'Kunne ikke hente');
+    const mine = r.arr || [];
+    if (!mine.length) {
+      status.textContent = 'Ingen aktive tilmeldinger fundet for denne e-mail.';
+      return;
+    }
+    status.textContent = '';
+    document.getElementById('mine-arr-email-sek').style.display = 'none';
+    liste.style.display = 'block';
+    liste.innerHTML = mine.map(a => `
+      <div class="mine-arr-kort">
+        <div style="font-weight:800;color:var(--p);margin-bottom:.2rem">${esc(a.arrTitel||'—')}</div>
+        <div style="font-size:.8rem;color:var(--muted)">${_datoKort(a.arrDato||'')} · ${a.antal||1} deltager(e)</div>
+        ${a.status==='venteliste'?'<div style="font-size:.75rem;color:#8a6e1a;margin-top:.2rem">🕐 På venteliste</div>':''}
+        ${a.afmeldLink?`<a href="${esc(a.afmeldLink)}" class="mine-arr-afmeld" target="_blank">Afmeld</a>`:''}
+      </div>`).join('');
+  } catch(e) {
+    status.textContent = 'Fejl: ' + e.message;
+  }
+}
+
+/* ================================================================
+   TILMELDING v9.2 — antal deltagere + realtids pladser
+   ================================================================ */
+
+// Hent realtids pladsstatus fra backend og opdater UI
+async function opdaterPladsstatus(arrId) {
+  try {
+    const r = await scriptGet({ action:'getPladsstatus', arrId });
+    if (!r.ok) return;
+    const el = document.getElementById('tilm-pladser-vis');
+    if (!el) return;
+    const ledige = parseInt(r.ledige);
+    const maks   = parseInt(r.maks) || 0;
+    if (!maks) { el.style.display = 'none'; return; }
+    const pct = (maks - ledige) / maks;
+    const cls = pct >= 1 ? 'roed' : pct >= 0.75 ? 'lav' : 'ok';
+    el.className = 'pladser-badge ' + cls;
+    el.textContent = ledige <= 0 ? '⛔ Fuldt booket' : `${ledige} ledige pladser`;
+    el.style.display = 'inline-flex';
+    // Deaktivér knap hvis fuldt
+    const knap = document.getElementById('tilm-send-knap');
+    if (knap) knap.disabled = ledige <= 0;
+  } catch {}
+}
+
+/* ================================================================
+   ADMIN-POPUP EDITOR (injectes i adKomm() popup-panel)
+   ================================================================ */
+
+function bygAdminPopupPanel() {
+  return `
+    <div class="a-kort-h" style="margin-bottom:.75rem">🔔 Pop-up indstillinger</div>
+    <div class="form-rad">
+      <label>Tilstand</label>
+      <select id="ap-tilstand" class="input-felt" onchange="toggleAdPopupFelter()">
+        <option value="auto">Automatisk — vis næste arrangement</option>
+        <option value="manuel">Manuel — tilpasset besked</option>
+      </select>
+    </div>
+    <div id="ap-manuel-felter" style="display:none">
+      <div class="form-rad">
+        <label>Overskrift</label>
+        <input type="text" id="ap-titel" class="input-felt" placeholder="Vigtig meddelelse">
+      </div>
+      <div class="form-rad">
+        <label>Tekst</label>
+        <textarea id="ap-tekst" class="input-felt" rows="3"></textarea>
+      </div>
+      <div class="form-rad">
+        <label>Link URL</label>
+        <input type="url" id="ap-link" class="input-felt" placeholder="https://…">
+      </div>
+    </div>
+    <div class="form-rad">
+      <label>Aktiv</label>
+      <select id="ap-aktiv" class="input-felt">
+        <option value="1">Ja</option>
+        <option value="0">Nej (skjult)</option>
+      </select>
+    </div>
+    <div class="form-rad">
+      <label>Vis fra dato</label>
+      <input type="date" id="ap-fra" class="input-felt">
+    </div>
+    <div class="form-rad">
+      <label>Vis til dato</label>
+      <input type="date" id="ap-til" class="input-felt">
+    </div>
+    <div class="form-rad">
+      <label>Forsinkelse (sek.)</label>
+      <input type="number" id="ap-delay" class="input-felt" min="0" max="30" value="2">
+    </div>
+    <div class="form-rad">
+      <label>Vis kun én gang</label>
+      <select id="ap-en-gang" class="input-felt">
+        <option value="1">Ja</option>
+        <option value="0">Nej</option>
+      </select>
+    </div>
+    <button class="knap-p knap-sm" onclick="gemAdPopup()" style="margin-top:.25rem">Gem pop-up</button>
+    <div id="ap-status" class="form-status" style="display:none;margin-top:.5rem"></div>`;
+}
+
+function toggleAdPopupFelter() {
+  const val = document.getElementById('ap-tilstand')?.value;
+  const el  = document.getElementById('ap-manuel-felter');
+  if (el) el.style.display = val === 'manuel' ? 'block' : 'none';
+}
+
+async function gemAdPopup() {
+  const konfig = {
+    tilstand:      document.getElementById('ap-tilstand')?.value || 'auto',
+    manuel_titel:  document.getElementById('ap-titel')?.value?.trim() || '',
+    manuel_tekst:  document.getElementById('ap-tekst')?.value?.trim() || '',
+    manuel_link:   document.getElementById('ap-link')?.value?.trim() || '',
+    aktiv:         document.getElementById('ap-aktiv')?.value === '1',
+    fra_dato:      document.getElementById('ap-fra')?.value || '',
+    til_dato:      document.getElementById('ap-til')?.value || '',
+    forsinkelse:   parseInt(document.getElementById('ap-delay')?.value) || 2,
+    vis_en_gang:   document.getElementById('ap-en-gang')?.value !== '0',
+  };
+  _visAdStatus('ap-status','Gemmer…','info');
+  try {
+    const r = await adminFetch({ action:'adminGemPopupKonfig', konfig });
+    if (!r.ok) throw new Error(r.fejl);
+    _visAdStatus('ap-status','✓ Gemt','ok');
+  } catch(e) {
+    _visAdStatus('ap-status','Fejl: '+e.message,'fejl');
+  }
+}
+
+function _visAdStatus(id, tekst, type) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = tekst;
+  el.className = 'form-status ' + type;
+  el.style.display = 'block';
+  if (type === 'ok') setTimeout(() => { el.style.display='none'; }, 3000);
+}
+
+/* Kald initPopup fra init() — tilføjet nedenfor automatisk via init-patch */
+const _origInit = typeof init === 'function' ? init : null;
+// initPopup kaldes eksplicit fra init() — se nedenfor
+
+/* ================================================================
+   PATCH: kald initPopup fra init()
+   ================================================================ */
+(function patchInit() {
+  const _op = window._origNavTil || null;
+  // Kald popup efter app er klar (ikke ved SPA-navigation)
+  document.addEventListener('DOMContentLoaded', () => {
+    setTimeout(initPopup, 500);
+  });
+})();
