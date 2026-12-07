@@ -3736,3 +3736,264 @@ body {
 .form-status.ok   { background: #e8f5ed; color: #1a7340; display: block; }
 .form-status.fejl { background: #fdecea; color: #c0392b; display: block; }
 .form-status.info { background: #fff8e1; color: #c17a00; display: block; }
+
+/* ================================================================
+   LYG BUSINESS COMPASS
+   ================================================================ */
+
+.lyg-kompas-wrap {
+  padding: 4rem 1.5rem;
+  background: var(--cr);
+  text-align: center;
+}
+
+.lyg-kompas-intro {
+  color: var(--p2);
+  font-size: 1rem;
+  margin: .5rem auto 2.5rem;
+  max-width: 36rem;
+  opacity: .8;
+}
+
+/* ── Scena: cirkel venstre + panel højre ── */
+.lyg-kompas-scene {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2.5rem;
+  max-width: 860px;
+  margin: 0 auto;
+  flex-wrap: wrap;
+}
+
+/* ── Kompas-ring ── */
+.lyg-kompas-ring {
+  position: relative;
+  width: 240px;
+  height: 240px;
+  flex-shrink: 0;
+}
+
+/* Dekorativ guldring */
+.lk-guld-ring {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 3px solid var(--g);
+  pointer-events: none;
+  animation: lk-puls 2.8s ease-in-out infinite;
+}
+
+@keyframes lk-puls {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(184,151,58,.35); }
+  50%       { box-shadow: 0 0 0 8px rgba(184,151,58,.0); }
+}
+
+/* ── Segmenter (SVG-knapper) ── */
+.lk-seg {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  border-radius: 50%;
+  overflow: visible;
+  transition: filter .18s;
+}
+.lk-seg:hover  { filter: brightness(1.12); }
+.lk-seg:focus  { outline: none; }
+
+.lk-seg svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+/* Aktiv segment: gylden fyld */
+.lk-seg.lk-aktiv .lk-seg-path {
+  fill: var(--g) !important;
+  opacity: 1 !important;
+}
+
+.lk-seg-path {
+  transition: fill .22s, opacity .22s;
+}
+
+/* Segment-labels (SVG text) */
+.lk-seg-label {
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  fill: var(--cr);
+  pointer-events: none;
+  text-transform: uppercase;
+}
+
+/* ── Centrum ── */
+.lk-centrum {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 70px;
+  height: 70px;
+  background: var(--cr);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 3px var(--g);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.lk-logo {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  border-radius: 50%;
+}
+
+/* ── Panel ── */
+.lk-panel {
+  flex: 1;
+  min-width: 240px;
+  max-width: 420px;
+  text-align: left;
+  align-self: center;
+}
+
+.lk-panel-indre {
+  min-height: 220px;
+  display: flex;
+  align-items: center;
+}
+
+/* Default state */
+.lk-default-state {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 180px;
+  border: 2px dashed var(--g);
+  border-radius: 1rem;
+  padding: 2rem 1.5rem;
+}
+.lk-default-tekst {
+  color: var(--p2);
+  opacity: .6;
+  font-style: italic;
+  font-size: .9rem;
+  text-align: center;
+  margin: 0;
+}
+
+/* Fade-in animation */
+.lk-panel-fade {
+  animation: lk-fade .35s ease both;
+}
+@keyframes lk-fade {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Indholdskort */
+.lk-kort {
+  width: 100%;
+  background: white;
+  border-radius: 1rem;
+  overflow: hidden;
+  box-shadow: 0 4px 20px rgba(13,43,26,.12);
+  border: 1px solid rgba(184,151,58,.2);
+}
+
+.lk-kort-billede-wrap {
+  height: 160px;
+  overflow: hidden;
+}
+.lk-kort-billede {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform .4s ease;
+}
+.lk-kort:hover .lk-kort-billede { transform: scale(1.04); }
+
+.lk-kort-tekst {
+  padding: 1.2rem 1.4rem 1.4rem;
+}
+.lk-kort-titel {
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: var(--p);
+  margin: 0 0 .5rem;
+}
+.lk-kort-beskrivelse {
+  font-size: .88rem;
+  color: var(--p2);
+  line-height: 1.6;
+  margin: 0 0 1rem;
+}
+
+/* ── Responsive: stacked på mobil ── */
+@media (max-width: 600px) {
+  .lyg-kompas-scene {
+    flex-direction: column;
+    align-items: center;
+    gap: 2rem;
+  }
+  .lk-panel {
+    max-width: 100%;
+    min-width: 0;
+    width: 100%;
+  }
+  .lk-kort-billede-wrap { height: 130px; }
+}
+
+
+/* ── Kompas SVG-segment indre styling ── */
+.lk-seg svg { overflow: visible; }
+
+.lk-seg .lk-path {
+  fill: var(--p);
+  opacity: .82;
+  transition: fill .22s, opacity .22s;
+  stroke: var(--cr);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.lk-seg:hover .lk-path { opacity: 1; fill: var(--p2); }
+.lk-seg.lk-aktiv .lk-path { fill: var(--g); opacity: 1; }
+
+/* Label+ikon abs-positioneret over SVG */
+.lk-seg-label,
+.lk-seg-ikon {
+  position: absolute;
+  left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: .05em;
+  font-size: .68rem;
+  text-transform: uppercase;
+  color: var(--cr);
+  white-space: nowrap;
+}
+.lk-seg-ikon { font-size: 1.1rem; }
+
+/* Reposition labels per segment */
+.lk-top    .lk-seg-label { top: 28%; transform: translate(-50%, 0); }
+.lk-top    .lk-seg-ikon  { top: 14%; transform: translate(-50%, 0); }
+.lk-ret    .lk-seg-label { left: 73%; top: 50%; transform: translate(0, 20px); }
+.lk-ret    .lk-seg-ikon  { left: 73%; top: 50%; transform: translate(0, 0); }
+.lk-bund   .lk-seg-label { top: 73%; transform: translate(-50%, 0); }
+.lk-bund   .lk-seg-ikon  { top: 62%; transform: translate(-50%, 0); }
+.lk-ven    .lk-seg-label { left: 27%; top: 50%; transform: translate(-100%, 20px); }
+.lk-ven    .lk-seg-ikon  { left: 27%; top: 50%; transform: translate(-100%, 0); }
+

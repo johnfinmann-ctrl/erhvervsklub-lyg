@@ -1,6 +1,16 @@
 /* ================================================================
-   LYNGBYGAARD ERHVERVSKLUB — app.js v9.4.1
+   LYNGBYGAARD ERHVERVSKLUB — app.js v9.4.2
    Al konfiguration samlet øverst. Ret her – ingen andre steder.
+
+   CHANGELOG v9.4.2:
+   · Fuld backend-integration: alle API-kald bruger 'handling' (v9.4.2 Code.gs)
+   · Admin deltagelsesoversigt: tilmeldte/venteliste/afmeldte pr. arrangement
+   · Admin arrangement-administration: opret, rediger, aflys via Google Sheets
+   · Informationsbjælke hentes fra Google Sheets (Informationsbjælke-ark)
+   · Push-panel: smart send springer allerede tilmeldte over
+   · Kommunikation: manuel push + email til alle abonnenter
+   · Udsendelseshistorik fra Sheets vises i admin
+   · API-nøgle-handling: 'action' → 'handling' (backend-kompatibelt)
 
    CHANGELOG v9.4.1:
    · Popup-fejl rettet: X-knap gemmer ikke længere "vis ikke igen"
@@ -480,6 +490,11 @@ function efterRender(side, params) {
   }
   if (side === 'admin') {
     checkAdminLogin();
+    // Auto-hent kommunikations-data hvis vi er på kommunikationspanelet
+    setTimeout(() => {
+      const aktPanel = document.querySelector('.ad-panel[style*="block"]');
+      if (aktPanel && aktPanel.id === 'ad-komm') _bindKommEvents();
+    }, 300);
   }
   if (side === 'forside') {
     hentForsideTilmelding();
@@ -490,14 +505,28 @@ function efterRender(side, params) {
 /* ================================================================
    INFORMATIONSBJÆLKE
    ================================================================ */
-function opdaterInfoBjaelke() {
+function opdaterInfoBjaelke(override) {
   const el = document.getElementById('info-bjaelke');
   if (!el) return;
+
+  // Prioritér: override > Sheets-config (ek_infobjaelke) > næste arrangement
+  const sheetsKonfig = override || DB.get('ek_infobjaelke');
+  if (sheetsKonfig && sheetsKonfig.vis !== false && sheetsKonfig.besked) {
+    const farve = sheetsKonfig.farve || 'guld';
+    const farveMap = { guld:'var(--g)', grøn:'#22c55e', rød:'#ef4444', blå:'#3b82f6' };
+    el.style.display = 'flex';
+    el.style.borderBottom = `2px solid ${farveMap[farve]||'var(--g)'}`;
+    el.innerHTML = `<div class="ib-inner"><span class="ib-tekst">${esc(sheetsKonfig.besked)}</span></div>`;
+    return;
+  }
+
+  // Fallback: næste arrangement
   const arr = naestArr();
   if (!arr) { el.style.display = 'none'; return; }
   const dage = dageHidtil(arr.dato);
   const dageTekst = dage === 0 ? 'I DAG' : dage === 1 ? 'OM 1 DAG' : `OM ${dage} DAGE`;
   el.style.display = 'flex';
+  el.style.borderBottom = '';
   el.innerHTML = `
     <div class="ib-inner" onclick="navTil('kalender')">
       <span class="ib-label">NÆSTE ARRANGEMENT</span>
@@ -507,6 +536,16 @@ function opdaterInfoBjaelke() {
       <span class="ib-dato">${datoKort(arr.dato)}</span>
       <span class="ib-badge">${dageTekst}</span>
     </div>`;
+}
+
+async function hentInfoBjaelkeFraSheets() {
+  try {
+    const r = await scriptGet({ handling:'getInfoBjaelke' });
+    if (r.ok && r.konfig) {
+      DB.set('ek_infobjaelke', r.konfig);
+      opdaterInfoBjaelke();
+    }
+  } catch(e) { /* silent — brug lokalt cached */ }
 }
 
 /* ================================================================
@@ -934,7 +973,7 @@ function hentTilmeldtStatus() {
   // Synkroniserer tilmeldtstatus med backend
   const email = brugerEmail();
   if (!email || CONFIG.scriptUrl.startsWith('INDSÆT')) return;
-  scriptGet({ action: 'getMineArr', email }).then(r => {
+  scriptGet({ handling: 'getMineArr', email }).then(r => {
     if (r.ok && r.arr) {
       DB.set('ek_tilm', r.arr);
     }
@@ -1066,7 +1105,7 @@ async function gennemfoerTilmelding(evt) {
 
   try {
     const arr = hentAktiveArr().find(a => a.id === arrId);
-    const r = await scriptFetch({ action:'tilmeld', arrId, arrTitel: arr?.titel||'', navn, email, virk, tlf, komm });
+    const r = await scriptFetch({ handling:'tilmeld', arrId, arrTitel: arr?.titel||'', navn, email, virk, tlf, komm });
     if (!r.ok) throw new Error(r.fejl || 'Tilmelding fejlede');
 
     // Gem lokalt
@@ -1122,7 +1161,7 @@ async function gennemfoerAfmelding(arrId) {
   }
   if (statusEl) { statusEl.className='form-status info'; statusEl.textContent='Sender afmelding…'; }
   try {
-    const r = await scriptFetch({ action:'afmeld', arrId, email });
+    const r = await scriptFetch({ handling:'afmeld', arrId, email });
     if (!r.ok) throw new Error(r.fejl || 'Afmelding fejlede');
     const tilm = hentTilmeldinger().map(t => t.arrId===arrId&&t.email===email ? {...t,status:'afmeldt'} : t);
     DB.set('ek_tilm', tilm);
@@ -1183,6 +1222,73 @@ function pgOm(params = {}) {
       </div>
     </div>
 
+    <!-- LYG Business Compass -->
+    <div class="lyg-kompas-wrap" id="lyg-kompas-sek">
+      <p class="mag-eyebrow" style="margin:0 0 .5rem">LYG Business Compass</p>
+      <p class="lyg-kompas-intro">Fire hjørnesten i Erhvervsklubben — tryk for at udforske</p>
+      <div class="lyg-kompas-scene">
+
+        <!-- Kompas-cirkel -->
+        <div class="lyg-kompas-ring" id="lk-ring" aria-label="LYG Business Compass">
+
+          <!-- Segment: Golf (top) -->
+          <button class="lk-seg lk-top" data-seg="golf" aria-label="Golf" onclick="lkAktiver('golf',this)">
+            <svg class="lk-seg-svg" viewBox="0 0 200 200" aria-hidden="true">
+              <path class="lk-path" d="M100,100 L57.3,14.6 A90,90 0 0,1 142.7,14.6 Z"/>
+            </svg>
+            <span class="lk-seg-label">Golf</span>
+            <span class="lk-seg-ikon">⛳</span>
+          </button>
+
+          <!-- Segment: Netværk (højre) -->
+          <button class="lk-seg lk-ret" data-seg="netvaerk" aria-label="Netværk" onclick="lkAktiver('netvaerk',this)">
+            <svg class="lk-seg-svg" viewBox="0 0 200 200" aria-hidden="true">
+              <path class="lk-path" d="M100,100 L185.4,57.3 A90,90 0 0,1 185.4,142.7 Z"/>
+            </svg>
+            <span class="lk-seg-label">Netværk</span>
+            <span class="lk-seg-ikon">🤝</span>
+          </button>
+
+          <!-- Segment: Erhverv (bund) -->
+          <button class="lk-seg lk-bund" data-seg="erhverv" aria-label="Erhverv" onclick="lkAktiver('erhverv',this)">
+            <svg class="lk-seg-svg" viewBox="0 0 200 200" aria-hidden="true">
+              <path class="lk-path" d="M100,100 L142.7,185.4 A90,90 0 0,1 57.3,185.4 Z"/>
+            </svg>
+            <span class="lk-seg-label">Erhverv</span>
+            <span class="lk-seg-ikon">💼</span>
+          </button>
+
+          <!-- Segment: Fordele (venstre) -->
+          <button class="lk-seg lk-ven" data-seg="fordele" aria-label="Fordele" onclick="lkAktiver('fordele',this)">
+            <svg class="lk-seg-svg" viewBox="0 0 200 200" aria-hidden="true">
+              <path class="lk-path" d="M100,100 L14.6,142.7 A90,90 0 0,1 14.6,57.3 Z"/>
+            </svg>
+            <span class="lk-seg-label">Fordele</span>
+            <span class="lk-seg-ikon">🏆</span>
+          </button>
+
+          <!-- Guld-ring (dekorativ) -->
+          <div class="lk-guld-ring" aria-hidden="true"></div>
+
+          <!-- Centrum med LYG-logo -->
+          <div class="lk-centrum" aria-hidden="true">
+            <img src="${CONFIG.billeder.logo}" alt="LYG" class="lk-logo" onerror="this.style.display='none'">
+          </div>
+
+        </div><!-- /lk-ring -->
+
+        <!-- Indholds-panel til højre/under kompasset -->
+        <div class="lk-panel" id="lk-panel" aria-live="polite">
+          <div class="lk-panel-indre" id="lk-panel-indre">
+            <div class="lk-default-state">
+              <p class="lk-default-tekst">Tryk på et af de fire felter for at udforske Erhvervsklubbens tilbud.</p>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /lyg-kompas-scene -->
+    </div><!-- /lyg-kompas-wrap -->
+
     <!-- Hvad vi tilbyder — magasin-kort-grid -->
     <p class="mag-eyebrow" style="margin:1.5rem 0 .75rem">Hvad vi tilbyder</p>
     <div class="om-punkter">
@@ -1236,6 +1342,77 @@ function pgOm(params = {}) {
 
   </div><!-- /om-ed-layout -->
 </div>`;
+}
+
+/* ================================================================
+   LYG BUSINESS COMPASS
+   ================================================================ */
+const LK_DATA = {
+  golf: {
+    titel:    'Golf hos LYG',
+    billede:  'images/kenburns-01-golfbane.jpg',
+    tekst:    'Lyngbygaard Golf tilbyder professionelle rammer på en af Jyllands smukkeste baner. Som erhvervsmedlem har du adgang til EK-Golf-onsdagene og eksklusive golfturneringer — uanset om du er nybegynder eller erfaren spiller.',
+    knap:     { label:'Se kalender', side:'kalender' }
+  },
+  netvaerk: {
+    titel:    'Stærkt netværk',
+    billede:  'images/kenburns-02-klubhus.jpg',
+    tekst:    'Over 100 virksomheder og beslutningstagere i Aarhus-regionen mødes i Erhvervsklubben. Vores arrangementer sætter rammen for relationer, der rækker ud over handslaget — og ind i forretningerne.',
+    knap:     { label:'Se arrangementer', side:'kalender' }
+  },
+  erhverv: {
+    titel:    'Erhvervsfokus',
+    billede:  'images/kenburns-03-golfspiller.jpg',
+    tekst:    'Erhvervsklubben er et professionelt forum med plads til uformel snak og direkte dialog. Foredrag, rundbordssamtaler og netværksaftener giver dig input og indsigt, der styrker din forretning.',
+    knap:     { label:'Bliv medlem', side:'kontakt' }
+  },
+  fordele: {
+    titel:    'Eksklusive fordele',
+    billede:  'images/kenburns-04-portraet.jpg',
+    tekst:    'Erhvervsmedlemmer hos LYG får adgang til særlige priser, fortrinsret til arrangementer, synlighed i netværket og en markant tilstedeværelse i regionens stærkeste forretningsfællesskab.',
+    knap:     { label:'Se fordele', side:'kontakt' }
+  }
+};
+
+let _lkAktivt = null;
+
+function lkAktiver(seg, btn) {
+  const data = LK_DATA[seg];
+  if (!data) return;
+
+  // Fjern aktiv-klasse fra alle segmenter
+  document.querySelectorAll('.lk-seg').forEach(el => el.classList.remove('lk-aktiv'));
+
+  // Toggle: klik på samme segment lukker
+  if (_lkAktivt === seg) {
+    _lkAktivt = null;
+    const panel = document.getElementById('lk-panel-indre');
+    if (panel) panel.innerHTML = `<div class="lk-default-state"><p class="lk-default-tekst">Tryk på et af de fire felter for at udforske Erhvervsklubbens tilbud.</p></div>`;
+    return;
+  }
+
+  _lkAktivt = seg;
+  if (btn) btn.classList.add('lk-aktiv');
+
+  const panel = document.getElementById('lk-panel-indre');
+  if (!panel) return;
+
+  panel.classList.remove('lk-panel-fade');
+  void panel.offsetWidth; // reflow
+  panel.classList.add('lk-panel-fade');
+
+  panel.innerHTML = `
+    <div class="lk-kort">
+      <div class="lk-kort-billede-wrap">
+        <img src="${esc(data.billede)}" alt="${esc(data.titel)}" class="lk-kort-billede"
+          onerror="this.closest('.lk-kort-billede-wrap').style.display='none'">
+      </div>
+      <div class="lk-kort-tekst">
+        <h3 class="lk-kort-titel">${esc(data.titel)}</h3>
+        <p class="lk-kort-beskrivelse">${esc(data.tekst)}</p>
+        <button class="knap-p sm" onclick="navTil('${esc(data.knap.side)}')">${esc(data.knap.label)} →</button>
+      </div>
+    </div>`;
 }
 
 /* Officielle medlemsvirksomheder fra lyg.dk/medlemmer/ — opdateret december 2026 */
@@ -1617,7 +1794,7 @@ async function sendKontaktForm(evt) {
   if (!navn || !email || !besked) return;
   if (statusEl) { statusEl.style.display='block'; statusEl.className='form-status info'; statusEl.textContent='Sender…'; }
   try {
-    const r = await scriptFetch({ action:'kontaktHenvendelse', navn, email, virk, besked });
+    const r = await scriptFetch({ handling:'kontaktHenvendelse', navn, email, virk, besked });
     if (!r.ok) throw new Error(r.fejl || 'Fejl');
     if (statusEl) { statusEl.className='form-status ok'; statusEl.textContent='Tak! Vi svarer hurtigst muligt.'; }
     evt.target.reset();
@@ -1667,11 +1844,13 @@ function pgAdmin(params = {}) {
 
 function checkAdminLogin() {
   if (!DB.get('ek_admin_token')) return;
-  // Hent arrangement-data fra backend
-  adminFetch({ action:'adminHentAlt' }).then(r => {
+  // Hent alle data fra backend
+  adminFetch({ handling:'adminHentAlt' }).then(r => {
     if (r.ok) {
-      if (r.arr) DB.set('ek_arr_backend', r.arr);
-      if (r.nyheder) DB.set('ek_nyheder', r.nyheder);
+      if (r.arrangementer) DB.set('ek_arr_backend', r.arrangementer);
+      if (r.tilmeldte)     DB.set('ek_tilmeldte_backend', r.tilmeldte);
+      if (r.venteliste)    DB.set('ek_venteliste_backend', r.venteliste);
+      if (r.afmeldte)      DB.set('ek_afmeldte_backend', r.afmeldte);
     }
   }).catch(()=>{});
 }
@@ -1693,29 +1872,163 @@ function adArr() {
   const arr = hentAktiveArr();
   return `
 <div class="ad-sek">
-  <h3 class="ad-sek-h">Arrangementer 2027</h3>
-  <p class="muted mb1">Klik på et arrangement for at redigere motivationsbillede, salgstekst og eksterne links.</p>
-  <div class="arr-liste-admin">
-    ${arr.map(a=>`
-    <div class="arr-kort-admin" onclick="adArrTogglePromo('${esc(a.id)}')">
-      <div class="aka-dato">${datoKort(a.dato)}</div>
-      <div class="aka-info">
-        <strong>${esc(a.titel)}</strong>
-        <span class="muted">${esc(a.type)}</span>
-        ${a.billede ? `<span class="aka-billede-ok">📷 Billede</span>` : `<span class="muted aka-billede-ok">📷 Intet billede</span>`}
-      </div>
-      <svg style="flex-shrink:0;opacity:.5" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-    </div>
-    <div class="arr-promo-panel" id="arr-promo-${esc(a.id)}" style="display:none">
-      ${adArrPromoForm(a)}
-    </div>`).join('')}
-  </div>
-  <div style="display:flex;gap:.75rem;flex-wrap:wrap;margin-top:1rem">
+  <h3 class="ad-sek-h">Arrangementer</h3>
+  <div style="display:flex;gap:.75rem;flex-wrap:wrap;margin-bottom:1rem">
+    <button class="knap-p sm" onclick="visOpretArrForm()">+ Opret nyt arrangement</button>
     <button class="knap-sek sm" onclick="syncArrFraBackend()">Hent fra Google Sheets</button>
     <button class="knap-sek sm" onclick="adArrForhaandsvis()">Forhåndsvis pop-up</button>
     <button class="knap-sek sm" onclick="adNulstilPopupHistorik()" style="color:var(--g)">Nulstil pop-up historik</button>
   </div>
-  <div id="arr-sync-status" class="form-status mt1" style="display:none"></div>
+  <div id="arr-sync-status" class="form-status mb1" style="display:none"></div>
+
+  <!-- Opret nyt arrangement form -->
+  <div id="opret-arr-form" style="display:none" class="arr-crud-form">
+    <h4>Opret nyt arrangement</h4>
+    <div class="form-row"><label>Titel *</label><input type="text" id="oaf-titel" class="input-felt" required></div>
+    <div class="form-row"><label>Type</label>
+      <select id="oaf-type" class="input-felt">
+        <option>Netværksmøde</option><option>Golfdag</option><option>Generalforsamling</option><option>Foredrag</option><option>Andet</option>
+      </select></div>
+    <div class="form-row"><label>Dato (DD.MM.YYYY)</label><input type="text" id="oaf-dato" class="input-felt" placeholder="01.03.2027"></div>
+    <div class="form-row"><label>Frist (DD.MM.YYYY)</label><input type="text" id="oaf-frist" class="input-felt" placeholder="22.02.2027"></div>
+    <div class="form-row"><label>Maks deltagere</label><input type="number" id="oaf-maks" class="input-felt" value="40" min="1"></div>
+    <div class="form-row"><label>Sted</label><input type="text" id="oaf-sted" class="input-felt" placeholder="LYG Klubhus"></div>
+    <div class="form-row"><label>Pris</label><input type="text" id="oaf-pris" class="input-felt" placeholder="Gratis / 395 kr."></div>
+    <div class="form-row"><label>Kort beskrivelse</label><textarea id="oaf-beskrivelse" class="input-felt" rows="2"></textarea></div>
+    <div class="form-row"><label>Salgstekst</label><textarea id="oaf-salgstekst" class="input-felt" rows="3"></textarea></div>
+    <div class="form-row"><label>Billede URL</label><input type="url" id="oaf-billede" class="input-felt" placeholder="https://..."></div>
+    <div style="display:flex;gap:.75rem;flex-wrap:wrap;margin-top:1rem">
+      <button class="knap-p sm" onclick="gemNytArr()">Opret arrangement</button>
+      <button class="knap-sek sm" onclick="document.getElementById('opret-arr-form').style.display='none'">Annuller</button>
+    </div>
+    <div id="oaf-status" class="form-status mt1" style="display:none"></div>
+  </div>
+
+  <div class="arr-liste-admin">
+    ${arr.map(a=>{
+      const statusKlasse = a.status==='aflyst' ? 'style="opacity:.6"' : '';
+      return `
+    <div class="arr-kort-admin" ${statusKlasse}>
+      <div style="display:flex;align-items:center;gap:.5rem;width:100%">
+        <div class="aka-dato" onclick="adArrTogglePromo('${esc(a.id)}')" style="cursor:pointer">${datoKort(a.dato)}</div>
+        <div class="aka-info" onclick="adArrTogglePromo('${esc(a.id)}')" style="cursor:pointer;flex:1">
+          <strong>${esc(a.titel)}</strong>
+          <span class="muted">${esc(a.type)}${a.status==='aflyst'?' · <em style="color:#ef4444">AFLYST</em>':''}</span>
+          ${a.billede ? `<span class="aka-billede-ok">📷</span>` : ''}
+        </div>
+        <div style="display:flex;gap:.4rem;flex-shrink:0">
+          <button class="knap-sek sm" title="Deltagelsesoversigt" onclick="visDeltagerOversigt('${esc(a.id)}','${esc(a.titel)}')">👥</button>
+          ${a.status!=='aflyst' ? `<button class="knap-sek sm" style="color:#dc2626" title="Aflys arrangement" onclick="aflysArr('${esc(a.id)}','${esc(a.titel)}')">Aflys</button>` : ''}
+        </div>
+        <svg onclick="adArrTogglePromo('${esc(a.id)}')" style="flex-shrink:0;opacity:.5;cursor:pointer" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div style="font-size:.8rem;color:#6b7280;margin-top:.3rem;padding-left:3.5rem">
+        Frist: ${a.frist?datoKort(a.frist):'–'} · Maks: ${a.maks||'–'} · Sted: ${esc(a.sted||'–')}
+      </div>
+    </div>
+    <div class="arr-promo-panel" id="arr-promo-${esc(a.id)}" style="display:none">
+      ${adArrRedigerForm(a)}
+    </div>`;
+    }).join('')}
+  </div>
+</div>
+
+<!-- Deltagelsesoversigt modal -->
+<div id="deltager-modal" class="modal-overlay" style="display:none" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal-boks" style="max-width:700px;width:95vw;max-height:85vh;overflow-y:auto">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+      <h3 id="deltager-modal-titel" style="margin:0">Deltagelsesoversigt</h3>
+      <button class="knap-sek sm" onclick="document.getElementById('deltager-modal').style.display='none'">✕</button>
+    </div>
+    <div style="display:flex;gap:.5rem;margin-bottom:1rem;flex-wrap:wrap">
+      <input type="text" id="deltager-soeg" class="input-felt" placeholder="Søg navn eller e-mail…" oninput="filterDeltagere()" style="flex:1;min-width:180px">
+      <button class="knap-sek sm" onclick="eksporterDeltagerExcel()">Excel-export</button>
+      <button class="knap-sek sm" onclick="visManuelTilmeldForm()">+ Manuel tilmelding</button>
+    </div>
+    <div id="manuel-tilmeld-form" style="display:none" class="arr-crud-form">
+      <h4 style="margin-top:0">Manuel tilmelding</h4>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+        <input type="text" id="mt-navn" class="input-felt" placeholder="Fulde navn *" style="flex:1">
+        <input type="email" id="mt-email" class="input-felt" placeholder="E-mail *" style="flex:1">
+        <input type="text" id="mt-virk" class="input-felt" placeholder="Virksomhed" style="flex:1">
+      </div>
+      <div style="display:flex;gap:.5rem;margin-top:.5rem">
+        <button class="knap-p sm" onclick="gemManuelTilmelding()">Tilmeld</button>
+        <button class="knap-sek sm" onclick="document.getElementById('manuel-tilmeld-form').style.display='none'">Annuller</button>
+      </div>
+      <div id="mt-status" class="form-status mt1" style="display:none"></div>
+    </div>
+    <div id="deltager-liste-vis">Henter…</div>
+  </div>
+</div>`;
+}
+
+function adArrRedigerForm(a) {
+  return `
+<div class="arr-promo-form">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem" class="arr-rediger-grid">
+    <div class="form-row">
+      <label>Titel</label>
+      <input type="text" class="input-felt" id="red-titel-${esc(a.id)}" value="${esc(a.titel||'')}">
+    </div>
+    <div class="form-row">
+      <label>Type</label>
+      <select class="input-felt" id="red-type-${esc(a.id)}">
+        ${['Netværksmøde','Golfdag','Generalforsamling','Foredrag','Andet'].map(t=>`<option${a.type===t?' selected':''}>${t}</option>`).join('')}
+      </select>
+    </div>
+    <div class="form-row">
+      <label>Dato (DD.MM.YYYY)</label>
+      <input type="text" class="input-felt" id="red-dato-${esc(a.id)}" value="${esc(a.dato||'')}">
+    </div>
+    <div class="form-row">
+      <label>Frist (DD.MM.YYYY)</label>
+      <input type="text" class="input-felt" id="red-frist-${esc(a.id)}" value="${esc(a.frist||'')}">
+    </div>
+    <div class="form-row">
+      <label>Maks deltagere</label>
+      <input type="number" class="input-felt" id="red-maks-${esc(a.id)}" value="${esc(String(a.maks||40))}">
+    </div>
+    <div class="form-row">
+      <label>Sted</label>
+      <input type="text" class="input-felt" id="red-sted-${esc(a.id)}" value="${esc(a.sted||'')}">
+    </div>
+    <div class="form-row">
+      <label>Pris</label>
+      <input type="text" class="input-felt" id="red-pris-${esc(a.id)}" value="${esc(a.pris||'')}">
+    </div>
+  </div>
+  <div class="form-row">
+    <label>Kort beskrivelse</label>
+    <textarea class="input-felt" id="red-beskrivelse-${esc(a.id)}" rows="2">${esc(a.beskrivelse||'')}</textarea>
+  </div>
+  <div class="form-row">
+    <label>Salgstekst (promo)</label>
+    <textarea class="input-felt" id="red-salgstekst-${esc(a.id)}" rows="3">${esc(a.salgstekst||'')}</textarea>
+  </div>
+  <div class="form-row">
+    <label>Motivationsbillede (URL)</label>
+    <input type="url" class="input-felt" id="red-billede-${esc(a.id)}" value="${esc(a.billede||'')}" placeholder="https://...">
+    <small class="muted">Frit licenseret billede (Wikimedia Commons m.fl.)</small>
+  </div>
+  <div class="form-row">
+    <label>Eksterne links</label>
+    <div id="red-links-liste-${esc(a.id)}">
+      ${(a.eksterneLinks||[]).map((l,i)=>`
+      <div class="promo-link-rad" id="red-linkrad-${esc(a.id)}-${i}">
+        <input type="text" class="input-felt" style="flex:1" value="${esc(l.tekst)}" placeholder="Knaptekst" id="red-linktekst-${esc(a.id)}-${i}">
+        <input type="url" class="input-felt" style="flex:2" value="${esc(l.url)}" placeholder="https://..." id="red-linkurl-${esc(a.id)}-${i}">
+        <button class="knap-sek sm" type="button" onclick="fjernRedLink('${esc(a.id)}',${i})">×</button>
+      </div>`).join('')}
+    </div>
+    <button class="knap-sek sm" type="button" onclick="tilfoejRedLink('${esc(a.id)}')">+ Tilføj link</button>
+  </div>
+  <div style="display:flex;gap:.75rem;flex-wrap:wrap;margin-top:1rem">
+    <button class="knap-p sm" onclick="gemArrOpdatering('${esc(a.id)}')">Gem ændringer i Sheets</button>
+    <button class="knap-sek sm" onclick="adArrForhaandsvisArr('${esc(a.id)}')">Forhåndsvis</button>
+    <button class="knap-sek sm" onclick="gemArrPromoLokalt('${esc(a.id)}')">Gem lokalt (promo-overlay)</button>
+  </div>
+  <div id="red-status-${esc(a.id)}" class="form-status mt1" style="display:none"></div>
 </div>`;
 }
 
@@ -1784,8 +2097,298 @@ function fjernPromoLink(arrId, idx) {
   if (rad) rad.remove();
 }
 
+/* ---- Rediger-form hjælpefunktioner ---- */
+function tilfoejRedLink(arrId) {
+  const container = document.getElementById('red-links-liste-' + arrId);
+  if (!container) return;
+  const i = container.querySelectorAll('.promo-link-rad').length;
+  const div = document.createElement('div');
+  div.className = 'promo-link-rad';
+  div.id = `red-linkrad-${arrId}-${i}`;
+  div.innerHTML = `
+    <input type="text" class="input-felt" style="flex:1" placeholder="Knaptekst" id="red-linktekst-${arrId}-${i}">
+    <input type="url" class="input-felt" style="flex:2" placeholder="https://..." id="red-linkurl-${arrId}-${i}">
+    <button class="knap-sek sm" type="button" onclick="fjernRedLink('${arrId}',${i})">×</button>`;
+  container.appendChild(div);
+}
+
+function fjernRedLink(arrId, idx) {
+  const rad = document.getElementById(`red-linkrad-${arrId}-${idx}`);
+  if (rad) rad.remove();
+}
+
+function _samlRedLinks(arrId) {
+  const container = document.getElementById('red-links-liste-' + arrId);
+  const nyeLinks = [];
+  if (container) {
+    container.querySelectorAll('.promo-link-rad').forEach(rad => {
+      const inputs = rad.querySelectorAll('input');
+      if (inputs.length >= 2) {
+        const tekst = inputs[0].value.trim();
+        const url   = inputs[1].value.trim();
+        if (tekst && url) nyeLinks.push({ tekst, url });
+      }
+    });
+  }
+  return nyeLinks;
+}
+
+async function gemArrOpdatering(arrId) {
+  const statusEl = document.getElementById('red-status-' + arrId);
+  const felt = id => document.getElementById(id)?.value?.trim();
+  const opdateringer = {
+    id:           arrId,
+    titel:        felt(`red-titel-${arrId}`),
+    type:         felt(`red-type-${arrId}`),
+    dato:         felt(`red-dato-${arrId}`),
+    frist:        felt(`red-frist-${arrId}`),
+    maks:         Number(felt(`red-maks-${arrId}`)) || 40,
+    sted:         felt(`red-sted-${arrId}`),
+    pris:         felt(`red-pris-${arrId}`),
+    beskrivelse:  felt(`red-beskrivelse-${arrId}`),
+    salgstekst:   felt(`red-salgstekst-${arrId}`),
+    billede:      felt(`red-billede-${arrId}`),
+    eksterneLinks: _samlRedLinks(arrId)
+  };
+  if (statusEl) { statusEl.style.display='block'; statusEl.className='form-status info'; statusEl.textContent='Gemmer i Google Sheets…'; }
+  try {
+    const r = await adminFetch({ handling:'adminOpdaterArr', ...opdateringer });
+    if (!r.ok) throw new Error(r.fejl || 'Ukendt fejl');
+    // Opdatér promo-overlay lokalt også
+    let po = DB.get('ek_arr_promo') || {};
+    po[arrId] = { billede: opdateringer.billede, salgstekst: opdateringer.salgstekst, eksterneLinks: opdateringer.eksterneLinks };
+    DB.set('ek_arr_promo', po);
+    if (statusEl) { statusEl.className='form-status ok'; statusEl.textContent='✓ Gemt i Google Sheets og synkroniseret.'; }
+    // Opdatér backend-cache
+    if (r.arr) DB.set('ek_arr_backend', r.arr);
+  } catch(e) {
+    if (statusEl) { statusEl.className='form-status fejl'; statusEl.textContent='Fejl: '+e.message; }
+  }
+}
+
+function gemArrPromoLokalt(arrId) {
+  const felt = id => document.getElementById(id)?.value?.trim();
+  let po = DB.get('ek_arr_promo') || {};
+  po[arrId] = {
+    billede:      felt(`red-billede-${arrId}`),
+    salgstekst:   felt(`red-salgstekst-${arrId}`),
+    eksterneLinks: _samlRedLinks(arrId)
+  };
+  DB.set('ek_arr_promo', po);
+  const statusEl = document.getElementById('red-status-' + arrId);
+  if (statusEl) {
+    statusEl.style.display='block'; statusEl.className='form-status ok';
+    statusEl.textContent='Gemt lokalt ✓ — synligbart straks på forsiden.';
+    setTimeout(()=>{ statusEl.style.display='none'; }, 3000);
+  }
+}
+
+function visOpretArrForm() {
+  const form = document.getElementById('opret-arr-form');
+  if (!form) return;
+  form.style.display = form.style.display==='none' ? 'block' : 'none';
+  if (form.style.display==='block') form.scrollIntoView({ behavior:'smooth', block:'nearest' });
+}
+
+async function gemNytArr() {
+  const statusEl = document.getElementById('oaf-status');
+  const felt = id => document.getElementById(id)?.value?.trim();
+  const data = {
+    titel:       felt('oaf-titel'),
+    type:        felt('oaf-type'),
+    dato:        felt('oaf-dato'),
+    frist:       felt('oaf-frist'),
+    maks:        Number(felt('oaf-maks')) || 40,
+    sted:        felt('oaf-sted'),
+    pris:        felt('oaf-pris'),
+    beskrivelse: felt('oaf-beskrivelse'),
+    salgstekst:  felt('oaf-salgstekst'),
+    billede:     felt('oaf-billede')
+  };
+  if (!data.titel) {
+    if (statusEl) { statusEl.style.display='block'; statusEl.className='form-status fejl'; statusEl.textContent='Titel er påkrævet.'; }
+    return;
+  }
+  if (statusEl) { statusEl.style.display='block'; statusEl.className='form-status info'; statusEl.textContent='Opretter arrangement…'; }
+  try {
+    const r = await adminFetch({ handling:'adminGemArr', ...data });
+    if (!r.ok) throw new Error(r.fejl || 'Ukendt fejl');
+    if (statusEl) { statusEl.className='form-status ok'; statusEl.textContent='✓ Arrangement oprettet i Google Sheets!'; }
+    if (r.arr) DB.set('ek_arr_backend', r.arr);
+    setTimeout(() => { navTil('admin'); }, 1500);
+  } catch(e) {
+    if (statusEl) { statusEl.className='form-status fejl'; statusEl.textContent='Fejl: '+e.message; }
+  }
+}
+
+async function aflysArr(arrId, titel) {
+  const besked = prompt(`Aflys "${titel}"?\nSkriv besked til tilmeldte (eller lad stå tom):`);
+  if (besked === null) return; // annulleret
+  if (!confirm(`Bekræft: Aflys arrangementet "${titel}"? Alle tilmeldte modtager aflysningsmail.`)) return;
+  const statusEl = document.getElementById('arr-sync-status');
+  if (statusEl) { statusEl.style.display='block'; statusEl.className='form-status info'; statusEl.textContent='Aflyser…'; }
+  try {
+    const r = await adminFetch({ handling:'adminAflysArr', arrId, besked });
+    if (!r.ok) throw new Error(r.fejl || 'Ukendt fejl');
+    if (statusEl) { statusEl.className='form-status ok'; statusEl.textContent=`✓ "${titel}" er aflyst. Aflysningsmail sendt til alle tilmeldte.`; }
+    if (r.arr) DB.set('ek_arr_backend', r.arr);
+    setTimeout(() => { navTil('admin'); }, 2000);
+  } catch(e) {
+    if (statusEl) { statusEl.className='form-status fejl'; statusEl.textContent='Fejl: '+e.message; }
+  }
+}
+
+/* ---- Deltagelsesoversigt ---- */
+let _aktivArrIdModal = null;
+let _alleDeltagerData = null;
+
+async function visDeltagerOversigt(arrId, titel) {
+  _aktivArrIdModal = arrId;
+  _alleDeltagerData = null;
+  const modal = document.getElementById('deltager-modal');
+  const titelEl = document.getElementById('deltager-modal-titel');
+  const listeEl = document.getElementById('deltager-liste-vis');
+  if (!modal) return;
+  if (titelEl) titelEl.textContent = `Deltagelsesoversigt: ${titel}`;
+  if (listeEl) listeEl.textContent = 'Henter…';
+  modal.style.display = 'flex';
+  const soeg = document.getElementById('deltager-soeg');
+  if (soeg) soeg.value = '';
+  document.getElementById('manuel-tilmeld-form').style.display = 'none';
+  try {
+    const r = await adminFetch({ handling:'adminHentAlt' });
+    if (!r.ok) throw new Error(r.fejl);
+    const tilmeldte  = (r.tilmeldte||[]).filter(t=>t.arrId===arrId);
+    const venteliste = (r.venteliste||[]).filter(t=>t.arrId===arrId);
+    const afmeldte   = (r.afmeldte||[]).filter(t=>t.arrId===arrId);
+    _alleDeltagerData = { tilmeldte, venteliste, afmeldte };
+    renderDeltagerListe();
+  } catch(e) {
+    if (listeEl) listeEl.innerHTML = `<p style="color:#ef4444">Fejl: ${esc(e.message)}</p>`;
+  }
+}
+
+function renderDeltagerListe(soegTerm='') {
+  const listeEl = document.getElementById('deltager-liste-vis');
+  if (!listeEl || !_alleDeltagerData) return;
+  const filter = t => {
+    if (!soegTerm) return true;
+    const s = soegTerm.toLowerCase();
+    return (t.navn||'').toLowerCase().includes(s) ||
+           (t.email||'').toLowerCase().includes(s) ||
+           (t.virksomhed||'').toLowerCase().includes(s);
+  };
+  const { tilmeldte, venteliste, afmeldte } = _alleDeltagerData;
+  const visT = tilmeldte.filter(filter);
+  const visV = venteliste.filter(filter);
+  const visA = afmeldte.filter(filter);
+
+  const tblRek = (liste, type) => liste.length === 0 ? '' : `
+    <table class="ad-tbl" style="margin-top:.75rem">
+      <thead><tr><th>#</th><th>Navn</th><th>E-mail</th><th>Virksomhed</th><th>Dato</th><th>Handlinger</th></tr></thead>
+      <tbody>${liste.map((t,i)=>`
+        <tr>
+          <td>${i+1}</td>
+          <td>${esc(t.navn||'–')}</td>
+          <td>${esc(t.email||'–')}</td>
+          <td>${esc(t.virksomhed||'–')}</td>
+          <td>${esc(t.dato||t.tilmeldtDato||'–')}</td>
+          <td>${type==='tilmeldt' ? `<button class="knap-sek sm" style="color:#dc2626" onclick="adminAfmeldDeltager('${esc(t.email)}','${esc(_aktivArrIdModal)}')">Afmeld</button>` : ''}
+              ${type==='venteliste' ? `<button class="knap-sek sm" onclick="adminFlytFraVenteliste('${esc(t.email)}','${esc(_aktivArrIdModal)}')">Rykup</button>` : ''}
+          </td>
+        </tr>`).join('')}
+      </tbody>
+    </table>`;
+
+  listeEl.innerHTML = `
+    <div style="display:flex;gap:1rem;margin-bottom:.75rem;font-size:.9rem">
+      <span>✅ Tilmeldte: <strong>${tilmeldte.length}</strong></span>
+      <span>⏳ Venteliste: <strong>${venteliste.length}</strong></span>
+      <span>❌ Afmeldte: <strong>${afmeldte.length}</strong></span>
+    </div>
+    ${visT.length+visV.length+visA.length===0 ? '<p class="muted">Ingen matcher søgningen.</p>' : ''}
+    ${visT.length ? `<h4 style="margin:.5rem 0 0">Tilmeldte (${visT.length})</h4>${tblRek(visT,'tilmeldt')}` : ''}
+    ${visV.length ? `<h4 style="margin:1rem 0 0;color:var(--g)">Venteliste (${visV.length})</h4>${tblRek(visV,'venteliste')}` : ''}
+    ${visA.length ? `<h4 style="margin:1rem 0 0;color:#6b7280">Afmeldte (${visA.length})</h4>${tblRek(visA,'afmeldt')}` : ''}
+  `;
+}
+
+function filterDeltagere() {
+  const soeg = document.getElementById('deltager-soeg')?.value?.trim();
+  renderDeltagerListe(soeg);
+}
+
+function eksporterDeltagerExcel() {
+  if (!_alleDeltagerData) return;
+  const { tilmeldte, venteliste } = _alleDeltagerData;
+  const rækker = [
+    ['Status','Navn','E-mail','Virksomhed','Dato'],
+    ...tilmeldte.map(t=>['Tilmeldt', t.navn||'', t.email||'', t.virksomhed||'', t.dato||t.tilmeldtDato||'']),
+    ...venteliste.map(t=>['Venteliste', t.navn||'', t.email||'', t.virksomhed||'', t.dato||''])
+  ];
+  const csv = rækker.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const bom = '﻿'; // UTF-8 BOM for Excel
+  const blob = new Blob([bom+csv], { type:'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download=`deltagere-${_aktivArrIdModal}.csv`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function visManuelTilmeldForm() {
+  const f = document.getElementById('manuel-tilmeld-form');
+  if (f) f.style.display = f.style.display==='none'?'block':'none';
+}
+
+async function gemManuelTilmelding() {
+  const statusEl = document.getElementById('mt-status');
+  const navn  = document.getElementById('mt-navn')?.value?.trim();
+  const email = document.getElementById('mt-email')?.value?.trim();
+  const virk  = document.getElementById('mt-virk')?.value?.trim();
+  if (!navn || !email) {
+    if (statusEl) { statusEl.style.display='block'; statusEl.className='form-status fejl'; statusEl.textContent='Navn og e-mail er påkrævet.'; }
+    return;
+  }
+  if (statusEl) { statusEl.style.display='block'; statusEl.className='form-status info'; statusEl.textContent='Registrerer…'; }
+  try {
+    const r = await adminFetch({ handling:'tilmeld', arrId:_aktivArrIdModal, navn, email, virksomhed:virk||'', adminManuel:true });
+    if (!r.ok) throw new Error(r.fejl || r.besked || 'Ukendt fejl');
+    if (statusEl) { statusEl.className='form-status ok'; statusEl.textContent='✓ Tilmeldt!'; }
+    ['mt-navn','mt-email','mt-virk'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
+    // Genindlæs oversigten
+    const titEl = document.getElementById('deltager-modal-titel');
+    await visDeltagerOversigt(_aktivArrIdModal, titEl?.textContent?.replace('Deltagelsesoversigt: ','') || '');
+  } catch(e) {
+    if (statusEl) { statusEl.className='form-status fejl'; statusEl.textContent='Fejl: '+e.message; }
+  }
+}
+
+async function adminAfmeldDeltager(email, arrId) {
+  if (!confirm(`Afmeld ${email} fra dette arrangement?`)) return;
+  try {
+    const r = await adminFetch({ handling:'afmeld', arrId, email, adminManuel:true });
+    if (!r.ok) throw new Error(r.fejl || 'Fejl ved afmelding');
+    const titEl = document.getElementById('deltager-modal-titel');
+    await visDeltagerOversigt(arrId, titEl?.textContent?.replace('Deltagelsesoversigt: ','') || '');
+  } catch(e) {
+    alert('Afmelding fejlede: '+e.message);
+  }
+}
+
+async function adminFlytFraVenteliste(email, arrId) {
+  if (!confirm(`Flyt ${email} fra venteliste til tilmeldte?`)) return;
+  try {
+    const r = await adminFetch({ handling:'adminFlytFraVenteliste', arrId, email });
+    if (!r.ok) throw new Error(r.fejl || 'Fejl');
+    const titEl = document.getElementById('deltager-modal-titel');
+    await visDeltagerOversigt(arrId, titEl?.textContent?.replace('Deltagelsesoversigt: ','') || '');
+  } catch(e) {
+    alert('Fejl: '+e.message);
+  }
+}
+
 function gemArrPromo(arrId) {
-  // Hent værdier fra formularen
+  // Hent værdier fra formularen (gammel promo-overlay funktion — nu bruger vi primært gemArrPromoLokalt)
   const billedeEl = document.getElementById('promo-billede-' + arrId);
   const salgstekstEl = document.getElementById('promo-salgstekst-' + arrId);
   const statusEl = document.getElementById('promo-status-' + arrId);
@@ -1872,13 +2475,17 @@ function adArrForhaandsvisArr(arrId) {
 
 async function syncArrFraBackend() {
   const statusEl = document.getElementById('arr-sync-status');
-  if (statusEl) { statusEl.style.display='block'; statusEl.className='form-status info'; statusEl.textContent='Henter…'; }
+  if (statusEl) { statusEl.style.display='block'; statusEl.className='form-status info'; statusEl.textContent='Henter fra Google Sheets…'; }
   try {
-    const r = await adminFetch({ action:'adminHentArr' });
-    if (!r.ok) throw new Error(r.fejl);
-    if (r.arr) DB.set('ek_arr_backend', r.arr);
-    if (statusEl) { statusEl.className='form-status ok'; statusEl.textContent=`Hentet ${(r.arr||[]).length} arrangementer ✓`; }
-    navTil('admin');
+    const r = await adminFetch({ handling:'adminHentAlt' });
+    if (!r.ok) throw new Error(r.fejl || 'Fejl fra server');
+    if (r.arrangementer) DB.set('ek_arr_backend', r.arrangementer);
+    if (r.tilmeldte)     DB.set('ek_tilmeldte_backend', r.tilmeldte);
+    if (r.venteliste)    DB.set('ek_venteliste_backend', r.venteliste);
+    if (r.afmeldte)      DB.set('ek_afmeldte_backend', r.afmeldte);
+    const antal = (r.arrangementer||[]).length;
+    if (statusEl) { statusEl.className='form-status ok'; statusEl.textContent=`✓ ${antal} arrangementer synkroniseret fra Google Sheets.`; }
+    setTimeout(() => { navTil('admin'); }, 1500);
   } catch(e) {
     if (statusEl) { statusEl.className='form-status fejl'; statusEl.textContent='Fejl: '+e.message; }
   }
@@ -1886,6 +2493,7 @@ async function syncArrFraBackend() {
 
 function adKomm() {
   const cfOk = CONFIG.pushWorkerUrl && !CONFIG.pushWorkerUrl.startsWith('INDSÆT');
+  const arr = hentAktiveArr().filter(a=>a.status!=='aflyst');
   return `
 <div class="ad-sek" style="border-left:4px solid ${cfOk?'#22c55e':'#b8973a'}">
   <h3 class="ad-sek-h">🔔 Web Push — Cloudflare Worker</h3>
@@ -1902,11 +2510,44 @@ function adKomm() {
 </div>
 
 <div class="ad-sek">
+  <h3 class="ad-sek-h">🎯 Send arrangement-push (smart filtrering)</h3>
+  <p class="muted mb1">Push sendes til alle abonnenter — tilmeldte til det valgte arrangement springes automatisk over (de modtager allerede e-mail-påmindelser).</p>
+  <form onsubmit="sendArrPush(event)">
+    <div class="form-row">
+      <label>Vælg arrangement</label>
+      <select id="ap-arr" class="input-felt">
+        <option value="">— Ingen filtrering (send til alle) —</option>
+        ${arr.map(a=>`<option value="${esc(a.id)}">${esc(a.titel)} (${datoKort(a.dato)})</option>`).join('')}
+      </select>
+    </div>
+    <div class="form-row">
+      <label>Overskrift</label>
+      <input type="text" id="ap-titel" class="input-felt" required placeholder="F.eks. Tilmeld dig nu!">
+    </div>
+    <div class="form-row">
+      <label>Besked</label>
+      <textarea id="ap-besked" class="input-felt" rows="3" required placeholder="Kort besked til modtagerne…"></textarea>
+    </div>
+    <div style="display:flex;gap:.75rem;flex-wrap:wrap;margin-top:1rem">
+      <button type="submit" class="knap-p">Send push</button>
+      <button type="button" class="knap-sek" onclick="forhåndsvisPush()">Forhåndsvis</button>
+    </div>
+    <div id="ap-status" class="form-status mt1" style="display:none"></div>
+  </form>
+  <div id="ap-preview" style="display:none;margin-top:1rem;padding:1rem;background:var(--cr2);border-radius:8px;border:1px solid var(--g)">
+    <strong>Push-forhåndsvisning:</strong><br>
+    <div id="ap-preview-indhold"></div>
+  </div>
+</div>
+
+<div class="ad-sek">
   <h3 class="ad-sek-h">⏰ Automatiske påmindelser</h3>
-  <p class="muted mb1">Sendes automatisk via daglig trigger i Apps Script (e-mail + push).</p>
+  <p class="muted mb1">Sendes automatisk via daglig trigger i Apps Script kl. 08:00 (e-mail + push).</p>
   <div class="paamind-grid">
+    <div class="paamind-kort"><strong>14 dage før tilmeldingsfrist</strong><span class="muted">Push til alle abonnenter (ekskl. tilmeldte)</span></div>
     <div class="paamind-kort"><strong>7 dage før tilmeldingsfrist</strong><span class="muted">E-mail + push til tilmeldte</span></div>
     <div class="paamind-kort"><strong>3 dage før tilmeldingsfrist</strong><span class="muted">E-mail + push til tilmeldte</span></div>
+    <div class="paamind-kort"><strong>1 dag før tilmeldingsfrist</strong><span class="muted">E-mail + push til tilmeldte</span></div>
     <div class="paamind-kort"><strong>1 dag før arrangement</strong><span class="muted">E-mail + push til tilmeldte</span></div>
   </div>
   <h4 style="margin-top:1.5rem">Forventede udsendelser (næste 30 dage)</h4>
@@ -1920,7 +2561,14 @@ function adKomm() {
     <div class="form-row">
       <label>Målgruppe</label>
       <select id="mb-maalgruppe" class="input-felt">
-        <option value="alle_medl">Alle erhvervsmedlemmer</option>
+        <option value="alle_medl">Alle erhvervsmedlemmer (Brevo-liste)</option>
+        <option value="tilmeldte">Tilmeldte til specifikt arrangement</option>
+      </select>
+    </div>
+    <div class="form-row" id="mb-arr-vaelg" style="display:none">
+      <label>Arrangement</label>
+      <select id="mb-arr" class="input-felt">
+        ${arr.map(a=>`<option value="${esc(a.id)}">${esc(a.titel)} (${datoKort(a.dato)})</option>`).join('')}
       </select>
     </div>
     <div class="form-row">
@@ -1941,17 +2589,62 @@ function adKomm() {
     </div>
     <div style="display:flex;gap:.75rem;flex-wrap:wrap;margin-top:1rem">
       <button type="submit" class="knap-p">Send besked</button>
-      <button type="button" class="knap-sek" onclick="sendTestBesked()">Send testbesked</button>
+      <button type="button" class="knap-sek" onclick="sendTestBesked()">Send testbesked til admin</button>
     </div>
     <div id="mb-status" class="form-status mt1" style="display:none"></div>
   </form>
 </div>
 
 <div class="ad-sek">
-  <h3 class="ad-sek-h">📋 Sendehistorik</h3>
+  <h3 class="ad-sek-h">📋 Udsendelseshistorik</h3>
   <div id="email-historik-vis">Henter…</div>
   <button class="knap-sek sm" onclick="hentEmailHistorik()">Opdater</button>
 </div>`;
+}
+
+function _bindKommEvents() {
+  // Sæt event listener for målgruppe-skifte
+  const mg = document.getElementById('mb-maalgruppe');
+  const arrVaelg = document.getElementById('mb-arr-vaelg');
+  if (mg && arrVaelg) {
+    mg.addEventListener('change', ()=>{ arrVaelg.style.display = mg.value==='tilmeldte'?'block':'none'; });
+  }
+  // Auto-hent data til kommunikationspanelet
+  hentPushAbonnenter();
+  hentPaamindPreview();
+  hentEmailHistorik();
+}
+
+async function sendArrPush(evt) {
+  evt.preventDefault();
+  const statusEl = document.getElementById('ap-status');
+  const arrId  = document.getElementById('ap-arr')?.value || '';
+  const titel  = document.getElementById('ap-titel')?.value?.trim();
+  const besked = document.getElementById('ap-besked')?.value?.trim();
+  if (!titel || !besked) return;
+  const arrNavn = arrId ? (hentAktiveArr().find(a=>a.id===arrId)?.titel || '') : '';
+  const bekraeft = arrId
+    ? `Send push til alle abonnenter UNDTAGEN allerede tilmeldte til "${arrNavn}"?`
+    : 'Send push til ALLE abonnenter? (ingen filtrering)';
+  if (!confirm(bekraeft)) return;
+  if (statusEl) { statusEl.style.display='block'; statusEl.className='form-status info'; statusEl.textContent='Sender push…'; }
+  try {
+    const r = await adminFetch({ handling:'adminSendPush', titel, besked, arrId: arrId||undefined, url: CONFIG.scriptUrl });
+    if (!r.ok) throw new Error(r.fejl || 'Ukendt fejl');
+    if (statusEl) { statusEl.className='form-status ok'; statusEl.textContent=`✓ Push sendt til ${r.sendt||0} abonnenter (${r.sprungetOver||0} sprunget over).`; }
+  } catch(e) {
+    if (statusEl) { statusEl.className='form-status fejl'; statusEl.textContent='Fejl: '+e.message; }
+  }
+}
+
+function forhåndsvisPush() {
+  const titel  = document.getElementById('ap-titel')?.value?.trim() || '(ingen overskrift)';
+  const besked = document.getElementById('ap-besked')?.value?.trim() || '(ingen besked)';
+  const preview = document.getElementById('ap-preview');
+  const indhold = document.getElementById('ap-preview-indhold');
+  if (!preview || !indhold) return;
+  indhold.innerHTML = `<strong>${esc(titel)}</strong><br>${esc(besked)}`;
+  preview.style.display = preview.style.display==='none' ? 'block' : 'none';
 }
 
 function adNyheder() {
@@ -1985,7 +2678,7 @@ async function opretNyhed(evt) {
   const statusEl = document.getElementById('ny-status');
   if (statusEl) { statusEl.style.display='block'; statusEl.className='form-status info'; statusEl.textContent='Gemmer…'; }
   try {
-    const r = await adminFetch({ action:'adminOpretNyhed', titel, tekst, link });
+    const r = await adminFetch({ handling:'adminOpretNyhed', titel, tekst, link });
     if (!r.ok) throw new Error(r.fejl);
     const nyheder = DB.get('ek_nyheder') || [];
     nyheder.unshift({ titel, tekst, link, dato: new Date().toISOString().slice(0,10) });
@@ -2001,7 +2694,7 @@ function sletNyhed(idx) {
   if (!confirm('Slet denne nyhed?')) return;
   const nyheder = (DB.get('ek_nyheder')||[]).filter((_,i)=>i!==idx);
   DB.set('ek_nyheder', nyheder);
-  adminFetch({ action:'adminSletNyhed', idx }).catch(()=>{});
+  adminFetch({ handling:'adminSletNyhed', idx }).catch(()=>{});
   navTil('admin');
 }
 
@@ -2093,19 +2786,71 @@ function nulstilMedlemmer() {
 }
 
 function adInst() {
+  const scriptOk = !CONFIG.scriptUrl.startsWith('INDSÆT');
+  const pushOk   = CONFIG.pushWorkerUrl && !CONFIG.pushWorkerUrl.startsWith('INDSÆT');
   return `
 <div class="ad-sek">
-  <h3 class="ad-sek-h">Indstillinger</h3>
-  <div class="inst-info">
-    <p><strong>Apps Script URL:</strong> <code>${CONFIG.scriptUrl.startsWith('INDSÆT') ? '⚠️ Ikke konfigureret' : '✅ Konfigureret'}</code></p>
-    <p><strong>Push Worker:</strong> <code>${CONFIG.pushWorkerUrl || '⚠️ Ikke konfigureret'}</code></p>
+  <h3 class="ad-sek-h">Teknisk status</h3>
+  <div class="inst-info" style="display:grid;gap:.5rem">
+    <p><strong>Apps Script:</strong> ${scriptOk?'✅ Konfigureret':'⚠️ Ikke konfigureret — sæt scriptUrl i app.js'}</p>
+    <p><strong>Cloudflare Worker:</strong> ${pushOk?'✅ Konfigureret':'⚠️ Ikke konfigureret — sæt pushWorkerUrl i app.js'}</p>
+    <p><strong>Version:</strong> v9.4.2</p>
   </div>
-  <div class="form-row mt1">
+</div>
+
+<div class="ad-sek">
+  <h3 class="ad-sek-h">App-indstillinger (lokal)</h3>
+  <div class="form-row">
     <label>GolfBox URL</label>
     <input type="url" id="inst-golfbox" class="input-felt" value="${esc(DB.get('ek_golfbox')||CONFIG.golfboxUrl)}">
+    <small class="muted">Vises som link i app'en</small>
   </div>
-  <button class="knap-p" onclick="gemInstillinger()">Gem indstillinger</button>
+  <button class="knap-p" onclick="gemInstillinger()">Gem lokale indstillinger</button>
   <div id="inst-status" class="form-status mt1" style="display:none"></div>
+</div>
+
+<div class="ad-sek">
+  <h3 class="ad-sek-h">Google Sheets-indstillinger</h3>
+  <p class="muted mb1">Disse indstillinger gemmes i Google Sheets og deles på tværs af alle admins.</p>
+  <div id="sheets-inst-vis">Henter…</div>
+  <button class="knap-sek sm" onclick="hentSheetsInst()">Hent fra Sheets</button>
+</div>
+
+<div class="ad-sek">
+  <h3 class="ad-sek-h">🧹 GDPR — Slet personoplysninger</h3>
+  <p class="muted mb1">Anonymiserer personoplysninger for en specifik person. Handlingen kan ikke fortrydes.</p>
+  <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+    <input type="email" id="gdpr-email" class="input-felt" placeholder="e-mail@eksempel.dk" style="flex:1">
+    <button class="knap-sek" style="color:#dc2626" onclick="gdprSletPerson()">Slet personoplysninger</button>
+  </div>
+  <div id="gdpr-status" class="form-status mt1" style="display:none"></div>
+</div>
+
+<div class="ad-sek">
+  <h3 class="ad-sek-h">ℹ️ Informationsbjælke</h3>
+  <p class="muted mb1">Vises øverst på forsiden. Gem i Sheets for at gøre den synlig for alle.</p>
+  <div class="form-row">
+    <label>Besked</label>
+    <input type="text" id="bjaelke-besked" class="input-felt" placeholder="F.eks. Tilmeldinger er åbne for 2027!" value="${esc((DB.get('ek_infobjaelke')||{}).besked||'')}">
+  </div>
+  <div class="form-row">
+    <label>Synlig</label>
+    <select id="bjaelke-vis" class="input-felt">
+      <option value="ja"${(DB.get('ek_infobjaelke')||{}).vis!==false?' selected':''}>Vis bjælke</option>
+      <option value="nej"${(DB.get('ek_infobjaelke')||{}).vis===false?' selected':''}>Skjul bjælke</option>
+    </select>
+  </div>
+  <div class="form-row">
+    <label>Farve</label>
+    <select id="bjaelke-farve" class="input-felt">
+      ${['guld','grøn','rød','blå'].map(f=>`<option value="${f}"${(DB.get('ek_infobjaelke')||{}).farve===f?' selected':''}>${f}</option>`).join('')}
+    </select>
+  </div>
+  <div style="display:flex;gap:.75rem;flex-wrap:wrap;margin-top:1rem">
+    <button class="knap-p sm" onclick="gemBjaelkeConfig()">Gem i Sheets</button>
+    <button class="knap-sek sm" onclick="forhåndsvisBjaelke()">Forhåndsvis</button>
+  </div>
+  <div id="bjaelke-status" class="form-status mt1" style="display:none"></div>
 </div>`;
 }
 
@@ -2113,7 +2858,88 @@ function gemInstillinger() {
   const golfbox = document.getElementById('inst-golfbox')?.value?.trim();
   if (golfbox) DB.set('ek_golfbox', golfbox);
   const statusEl = document.getElementById('inst-status');
-  if (statusEl) { statusEl.style.display='block'; statusEl.className='form-status ok'; statusEl.textContent='Gemt ✓'; }
+  if (statusEl) { statusEl.style.display='block'; statusEl.className='form-status ok'; statusEl.textContent='Gemt lokalt ✓'; }
+}
+
+async function hentSheetsInst() {
+  const el = document.getElementById('sheets-inst-vis');
+  if (!el) return;
+  el.textContent = 'Henter…';
+  try {
+    const r = await adminFetch({ handling:'adminHentIndstillinger' });
+    if (!r.ok) throw new Error(r.fejl || 'Fejl');
+    const inst = r.indstillinger || {};
+    el.innerHTML = `
+      <table class="ad-tbl">
+        <thead><tr><th>Nøgle</th><th>Værdi</th></tr></thead>
+        <tbody>${Object.entries(inst).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${esc(String(v))}</td></tr>`).join('')}
+        </tbody>
+      </table>
+      <div style="margin-top:1rem">
+        <div class="form-row"><label>Nøgle</label><input type="text" id="si-nogle" class="input-felt" placeholder="BREVO_SENDER_EMAIL"></div>
+        <div class="form-row"><label>Værdi</label><input type="text" id="si-vaerdi" class="input-felt" placeholder="noreply@lyg.dk"></div>
+        <button class="knap-p sm" onclick="gemSheetsInst()">Gem i Sheets</button>
+        <div id="si-status" class="form-status mt1" style="display:none"></div>
+      </div>`;
+  } catch(e) {
+    el.innerHTML = `<p style="color:#ef4444">Fejl: ${esc(e.message)}</p><p class="muted">Indstillinger gemmes i Script Properties i Apps Script — ikke her.</p>`;
+  }
+}
+
+async function gemSheetsInst() {
+  const statusEl = document.getElementById('si-status');
+  const nøgle  = document.getElementById('si-nogle')?.value?.trim();
+  const værdi  = document.getElementById('si-vaerdi')?.value?.trim();
+  if (!nøgle) return;
+  if (statusEl) { statusEl.style.display='block'; statusEl.className='form-status info'; statusEl.textContent='Gemmer…'; }
+  try {
+    const r = await adminFetch({ handling:'adminGemIndstillinger', nøgle, værdi });
+    if (!r.ok) throw new Error(r.fejl);
+    if (statusEl) { statusEl.className='form-status ok'; statusEl.textContent='✓ Gemt i Sheets.'; }
+    hentSheetsInst();
+  } catch(e) {
+    if (statusEl) { statusEl.className='form-status fejl'; statusEl.textContent='Fejl: '+e.message; }
+  }
+}
+
+async function gdprSletPerson() {
+  const email = document.getElementById('gdpr-email')?.value?.trim();
+  const statusEl = document.getElementById('gdpr-status');
+  if (!email) { if(statusEl){statusEl.style.display='block';statusEl.className='form-status fejl';statusEl.textContent='Indtast en e-mail.';} return; }
+  if (!confirm(`⚠️ GDPR-sletning: Anonymisér ALLE personoplysninger for ${email}?\n\nHandlingen kan IKKE fortrydes.`)) return;
+  if (statusEl) { statusEl.style.display='block'; statusEl.className='form-status info'; statusEl.textContent='Sletter…'; }
+  try {
+    const r = await adminFetch({ handling:'adminSletPersonoplysninger', email });
+    if (!r.ok) throw new Error(r.fejl || 'Fejl');
+    if (statusEl) { statusEl.className='form-status ok'; statusEl.textContent=`✓ Personoplysninger for ${email} er anonymiseret.`; }
+    document.getElementById('gdpr-email').value = '';
+  } catch(e) {
+    if (statusEl) { statusEl.className='form-status fejl'; statusEl.textContent='Fejl: '+e.message; }
+  }
+}
+
+async function gemBjaelkeConfig() {
+  const statusEl = document.getElementById('bjaelke-status');
+  const besked = document.getElementById('bjaelke-besked')?.value?.trim();
+  const vis    = document.getElementById('bjaelke-vis')?.value === 'ja';
+  const farve  = document.getElementById('bjaelke-farve')?.value || 'guld';
+  if (statusEl) { statusEl.style.display='block'; statusEl.className='form-status info'; statusEl.textContent='Gemmer…'; }
+  try {
+    const r = await adminFetch({ handling:'adminGemBjaelkeKonfig', besked, vis, farve });
+    if (!r.ok) throw new Error(r.fejl || 'Fejl');
+    DB.set('ek_infobjaelke', { besked, vis, farve });
+    opdaterInfoBjaelke({ besked, vis, farve });
+    if (statusEl) { statusEl.className='form-status ok'; statusEl.textContent='✓ Informationsbjælke opdateret.'; }
+  } catch(e) {
+    if (statusEl) { statusEl.className='form-status fejl'; statusEl.textContent='Fejl: '+e.message; }
+  }
+}
+
+function forhåndsvisBjaelke() {
+  const besked = document.getElementById('bjaelke-besked')?.value?.trim();
+  const vis    = document.getElementById('bjaelke-vis')?.value === 'ja';
+  const farve  = document.getElementById('bjaelke-farve')?.value || 'guld';
+  opdaterInfoBjaelke({ besked, vis, farve });
 }
 
 /* ================================================================
@@ -2182,7 +3008,7 @@ async function abonnerPush() {
       } catch(e) { console.warn('[Push] CF Worker ikke tilgængelig'); }
     }
     if (!vapidPublicKey) {
-      const r = await scriptGet({ action:'getVapidPublicKey' });
+      const r = await scriptGet({ handling:'getVapidPublicKey' });
       if (!r.ok) throw new Error(r.fejl || 'Kunne ikke hente push-konfiguration');
       vapidPublicKey = r.vapidPublicKey;
     }
@@ -2193,7 +3019,7 @@ async function abonnerPush() {
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(vapidPublicKey)
     });
-    const r = await scriptFetch({ action:'registrerPushSubscription', email, subscription: sub.toJSON() });
+    const r = await scriptFetch({ handling:'registrerPushSubscription', email, subscription: sub.toJSON() });
     if (!r.ok) throw new Error(r.fejl || 'Kunne ikke gemme abonnement');
     DB.set('ek_push_sub', sub.toJSON());
     opdaterPushKnap();
@@ -2208,7 +3034,7 @@ async function afmeldPush(sub) {
   await sub.unsubscribe();
   DB.del('ek_push_sub');
   if (email) {
-    scriptFetch({ action:'afmeldPushSubscription', email }).catch(()=>{});
+    scriptFetch({ handling:'afmeldPushSubscription', email }).catch(()=>{});
   }
   opdaterPushKnap();
 }
@@ -2228,7 +3054,7 @@ async function hentPushAbonnenter() {
   if (!el) return;
   el.textContent = 'Henter…';
   try {
-    const r = await adminFetch({ action:'adminHentPushAbonnenter' });
+    const r = await adminFetch({ handling:'adminHentPushAbonnenter' });
     if (!r.ok) throw new Error(r.fejl);
     if (!r.abonnenter?.length) { el.innerHTML = '<p class="muted">Ingen aktive push-abonnementer.</p>'; return; }
     el.innerHTML = `<p><strong>${r.abonnenter.length}</strong> aktive abonnementer</p>
@@ -2243,7 +3069,7 @@ async function hentPaamindPreview() {
   if (!el) return;
   el.textContent = 'Henter…';
   try {
-    const r = await adminFetch({ action:'adminHentPaamindPreview' });
+    const r = await adminFetch({ handling:'adminHentPaamindPreview' });
     if (!r.ok) throw new Error(r.fejl);
     if (!r.preview?.length) { el.innerHTML = '<p class="muted">Ingen forventede udsendelser i de næste 30 dage.</p>'; return; }
     el.innerHTML = `<table class="ad-tbl"><thead><tr><th>Dato</th><th>Arrangement</th><th>Type</th></tr></thead>
@@ -2267,7 +3093,7 @@ async function sendManuelBesked(evt) {
   if (!confirm(`Bekræft: Send besked (${kanalTekst}) til alle erhvervsmedlemmer?\n\nEmne: ${emne}`)) return;
   if (statusEl) { statusEl.style.display='block'; statusEl.className='form-status info'; statusEl.textContent='Sender…'; }
   try {
-    const r = await adminFetch({ action:'adminSendManuelBesked', maalgruppe, emne, indhold, kanal });
+    const r = await adminFetch({ handling:'adminSendManuelBesked', maalgruppe, emne, indhold, kanal });
     if (!r.ok) throw new Error(r.fejl);
     if (statusEl) { statusEl.className='form-status ok'; statusEl.textContent=`✓ Sendt til ${r.modtagere||0} modtagere (${r.emailSendt||0} e-mails, ${r.pushSendt||0} push).`; }
   } catch(e) {
@@ -2282,7 +3108,7 @@ async function sendTestBesked() {
   const indhold = document.getElementById('mb-indhold')?.value?.trim() || 'Dette er en testbesked fra LYG Erhvervsklub v8.9.1';
   if (statusEl) { statusEl.style.display='block'; statusEl.className='form-status info'; statusEl.textContent='Sender testbesked…'; }
   try {
-    const r = await adminFetch({ action:'adminSendTestBesked', emne, indhold, kanal, type:'manuel' });
+    const r = await adminFetch({ handling:'adminSendTestBesked', emne, indhold, kanal, type:'manuel' });
     if (!r.ok) throw new Error(r.fejl || 'Sæt TEST_EMAIL i Script Properties');
     if (statusEl) { statusEl.className='form-status ok'; statusEl.textContent=`✓ Testbesked (${kanal}) sendt til ${esc(r.testEmail)}`; }
   } catch(e) {
@@ -2295,7 +3121,7 @@ async function hentEmailHistorik() {
   if (!el) return;
   el.textContent = 'Henter…';
   try {
-    const r = await adminFetch({ action:'adminHentEmailHistorik' });
+    const r = await adminFetch({ handling:'adminHentEmailHistorik' });
     if (!r.ok) throw new Error(r.fejl);
     if (!r.historik?.length) { el.innerHTML = '<p class="muted">Ingen historik.</p>'; return; }
     el.innerHTML = `<table class="ad-tbl"><thead><tr><th>Dato</th><th>Emne</th><th>Modtagere</th><th>Kanal</th></tr></thead>
@@ -2450,6 +3276,9 @@ function init() {
   // Start på forside
   navTil('forside');
   opdaterInfoBjaelke();
+
+  // Hent informationsbjælke fra Sheets (asynkront, overskriver lokalt cached hvis nyere)
+  hentInfoBjaelkeFraSheets();
 }
 
 document.addEventListener('DOMContentLoaded', init);
@@ -2471,7 +3300,7 @@ async function initPopup() {
     let cfg = null;
     if (!CONFIG.scriptUrl.startsWith('INDSÆT')) {
       try {
-        const r = await scriptGet({ action: 'getPopupKonfig' });
+        const r = await scriptGet({ handling: 'getPopupKonfig' });
         if (r?.ok) cfg = r.konfig;
       } catch {}
     }
@@ -2723,7 +3552,7 @@ async function hentMineArr() {
   }
   status.textContent = 'Henter…';
   try {
-    const r = await scriptFetch({ action:'getMineArr', email });
+    const r = await scriptFetch({ handling:'getMineArr', email });
     if (!r.ok) throw new Error(r.fejl || 'Kunne ikke hente');
     const mine = r.arr || [];
     if (!mine.length) {
@@ -2752,7 +3581,7 @@ async function hentMineArr() {
 // Hent realtids pladsstatus fra backend og opdater UI
 async function opdaterPladsstatus(arrId) {
   try {
-    const r = await scriptGet({ action:'getPladsstatus', arrId });
+    const r = await scriptGet({ handling:'getPladsstatus', arrId });
     if (!r.ok) return;
     const el = document.getElementById('tilm-pladser-vis');
     if (!el) return;
@@ -2848,7 +3677,7 @@ async function gemAdPopup() {
   };
   _visAdStatus('ap-status','Gemmer…','info');
   try {
-    const r = await adminFetch({ action:'adminGemPopupKonfig', konfig });
+    const r = await adminFetch({ handling:'adminGemPopupKonfig', konfig });
     if (!r.ok) throw new Error(r.fejl);
     _visAdStatus('ap-status','✓ Gemt','ok');
   } catch(e) {
