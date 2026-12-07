@@ -1,6 +1,15 @@
 /* ================================================================
-   LYNGBYGAARD ERHVERVSKLUB — app.js v9.4.0
+   LYNGBYGAARD ERHVERVSKLUB — app.js v9.4.1
    Al konfiguration samlet øverst. Ret her – ingen andre steder.
+
+   CHANGELOG v9.4.1:
+   · Popup-fejl rettet: X-knap gemmer ikke længere "vis ikke igen"
+   · "Vis ikke igen" gælder nu KUN ved afkrydsning af checkboxen
+   · Admin: Nulstil pop-up historik-knap til test og fejlfinding
+   · Externe links rettet: Tange Sø, Marbæk, Barsebäck
+   · Tange Sø: tangevaerket.dk → energimuseet.dk (verificeret)
+   · Marbæk: marbaekgolf.dk → esbjerg-golfklub.dk (Esbjerg Golfklub)
+   · Barsebäck: barsebackresort.se → barseback.com (officiel URL)
 
    CHANGELOG v9.4:
    · Event Promotion Design: individuelle billeder og salgstekster
@@ -216,7 +225,7 @@ const ARR_2027 = [
     salgstekst: 'Tange Sø er et unikt naturområde i hjertet af Jylland — smuk natur, frisk luft og ro. Et arrangement der kombinerer det uformelle og afslappende med gode samtaler og stærkt netværk. Program offentliggøres snart.',
     billede: 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/fd/Tange_S%C3%B8_Gudenaadalen.JPG/1280px-Tange_S%C3%B8_Gudenaadalen.JPG',
     eksterneLinks: [
-      { tekst: 'Tangeværket og Tange Sø', url: 'https://www.tangevaerket.dk' }
+      { tekst: 'Energimuseet ved Tange Sø', url: 'https://energimuseet.dk' }
     ],
     maks: null,
     frist: null,
@@ -236,7 +245,7 @@ const ARR_2027 = [
     salgstekst: 'Barsebäck Golf & Country Club er en af Skandinaviens fineste golfklubber med to topbaner ved Øresunds kyststrækning. Kombinér en klassisk runde på den ikoniske Häckeberga-bane med et afslappet socialt program og god mad. Perfekt for den lille ekskursion over sundet.',
     billede: 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f3/Barseb%C3%A4ck_Resort.jpg/1280px-Barseb%C3%A4ck_Resort.jpg',
     eksterneLinks: [
-      { tekst: 'Barsebäck Golf & Country Club', url: 'https://www.barsebackresort.se' }
+      { tekst: 'Barsebäck Golf & Country Club', url: 'https://www.barseback.com' }
     ],
     maks: null,
     frist: null,
@@ -256,7 +265,7 @@ const ARR_2027 = [
     salgstekst: 'Marbæk er Danmarks svar på de store links-baner — sanddyner, klitter og Vesterhavet som spektakulær kulisse. En rå og autentisk golfoplevelse med udsigt til hav og himmel. To dage du sent glemmer, med godt kammeratskab og uforglemmelig natur.',
     billede: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/95/Marbaek_Golf_Club.jpg/1280px-Marbaek_Golf_Club.jpg',
     eksterneLinks: [
-      { tekst: 'Marbæk Golfklub', url: 'https://www.marbaekgolf.dk' }
+      { tekst: 'Esbjerg Golfklub – Marbæk', url: 'https://www.esbjerg-golfklub.dk' }
     ],
     maks: null,
     frist: null,
@@ -1704,6 +1713,7 @@ function adArr() {
   <div style="display:flex;gap:.75rem;flex-wrap:wrap;margin-top:1rem">
     <button class="knap-sek sm" onclick="syncArrFraBackend()">Hent fra Google Sheets</button>
     <button class="knap-sek sm" onclick="adArrForhaandsvis()">Forhåndsvis pop-up</button>
+    <button class="knap-sek sm" onclick="adNulstilPopupHistorik()" style="color:var(--g)">Nulstil pop-up historik</button>
   </div>
   <div id="arr-sync-status" class="form-status mt1" style="display:none"></div>
 </div>`;
@@ -1818,6 +1828,26 @@ function adArrForhaandsvis() {
   // Forhåndsvis popup med næste arrangement
   _popupVist = false;
   initPopup();
+}
+
+function adNulstilPopupHistorik() {
+  // Slet alle "vis ikke igen"-nøgler for arrangementer og manuelle beskeder
+  const keysToDelete = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && (k.startsWith('popup_vist_arr_') || k.startsWith('popup_vist_manuel_'))) {
+      keysToDelete.push(k);
+    }
+  }
+  keysToDelete.forEach(k => localStorage.removeItem(k));
+  _popupVist = false;
+  const st = document.getElementById('arr-sync-status');
+  if (st) {
+    st.style.display = 'block';
+    st.className = 'form-status mt1 ok';
+    st.textContent = `Pop-up historik nulstillet (${keysToDelete.length} nøgler slettet). Pop-up vises igen ved næste besøg.`;
+    setTimeout(() => { st.style.display = 'none'; }, 4000);
+  }
 }
 
 function adArrForhaandsvisArr(arrId) {
@@ -2605,13 +2635,10 @@ function lukPopup(gemValg) {
     backdrop.classList.remove('ek-popup-ud');
   }, 300);
 
-  if (gemValg && _popupAktuelEnGang) {
-    // Gem "vis ikke igen" uanset checkbox-status
-    if (_popupAktuelNoegle) DB.set(_popupAktuelNoegle, 1);
-  } else {
-    // Respektér checkbox
-    const cb = document.getElementById('ek-popup-skjul-cb');
-    if (cb?.checked && _popupAktuelNoegle) DB.set(_popupAktuelNoegle, 1);
+  // Gem kun "vis ikke igen" hvis checkboxen er markeret
+  const cb = document.getElementById('ek-popup-skjul-cb');
+  if (cb?.checked && _popupAktuelNoegle && _popupAktuelEnGang) {
+    DB.set(_popupAktuelNoegle, 1);
   }
 }
 
