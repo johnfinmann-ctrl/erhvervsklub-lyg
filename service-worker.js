@@ -11,7 +11,7 @@
    · Offline fallback → cached index.html
    ================================================================ */
 
-const CACHE_VERSION = 'lyg-erhverv-v9.2.0';
+const CACHE_VERSION = 'lyg-erhverv-v9.3.0';
 const BASE          = self.registration.scope;
 
 const PRECACHE_URLS = [

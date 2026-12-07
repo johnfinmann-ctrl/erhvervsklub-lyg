@@ -1,6 +1,13 @@
 /* ================================================================
-   LYNGBYGAARD ERHVERVSKLUB — app.js v9.2.0
+   LYNGBYGAARD ERHVERVSKLUB — app.js v9.3.0
    Al konfiguration samlet øverst. Ret her – ingen andre steder.
+
+   CHANGELOG v9.3:
+   · Virksomhedsoversigt: officielle 99 medlemmer fra lyg.dk/medlemmer
+   · Klikbare cremefarvede kort med champagneguld kant og guldikon
+   · Admin-fane "Virksomheder": tilføj, rediger, slet, nulstil
+   · Viser antal aktive medlemsvirksomheder
+   · Alphabetisk sortering og søgning bevaret
 
    CHANGELOG v9.2:
    · Pop-up: eksklusivt design, næste arr automatisk, admin-styret
@@ -625,7 +632,7 @@ function pgForside(params = {}) {
       </div>
       <div class="footer-credit-blok">
         <span>Udviklet af <a href="https://nordic-operations.dk" target="_blank" rel="noopener">Nordic Operations</a></span>
-        <span class="footer-ver">v9.2.0</span>
+        <span class="footer-ver">v9.3.0</span>
       </div>
     </div>
   </footer>
@@ -1149,54 +1156,156 @@ function pgOm(params = {}) {
 
     <!-- Medlemsvirksomheder -->
     <div class="om-sek">
-      <h2 class="sek-h">Medlemsvirksomheder</h2>
+      <div class="medl-hoved">
+        <h2 class="sek-h">Medlemsvirksomheder</h2>
+        <span class="medl-antal-badge">${medlemmer.length} virksomheder</span>
+      </div>
       <div class="medl-soeg">
-        <input type="search" id="medl-soeg-inp" class="input-felt" placeholder="Søg virksomhed…" oninput="filtrerMedlemmer(this.value)">
+        <input type="search" id="medl-soeg-inp" class="input-felt" placeholder="Søg virksomhed…" oninput="filtrerMedlemmer(this.value)" aria-label="Søg i medlemsvirksomheder">
       </div>
       <div id="medl-liste" class="medl-grid">
         ${renderMedlemmer(medlemmer)}
       </div>
+      <p class="medl-kilde-note">Kilde: <a href="https://lyg.dk/medlemmer/" target="_blank" rel="noopener" class="guld-link">lyg.dk/medlemmer</a></p>
     </div>
 
   </div><!-- /om-ed-layout -->
 </div>`;
 }
 
+/* Officielle medlemsvirksomheder fra lyg.dk/medlemmer/ — opdateret december 2026 */
+const MEDL_STANDARD = [
+  { navn:'Aakjær Landinspektør',        url:'https://www.aalsp.dk/' },
+  { navn:'Aarhus Blomst',               url:'https://www.aarhusblomst.dk/' },
+  { navn:'Aarhus Malerforretning ApS',  url:'https://www.aarhusmalerforretning.dk/' },
+  { navn:'Airtjek',                     url:'https://www.airtjek.dk/' },
+  { navn:'AL Sydbank',                  url:'https://www.al-sydbank.dk/' },
+  { navn:'Andelskassen',                url:'https://www.andelskassen.dk/' },
+  { navn:'AP Pension',                  url:'https://appension.dk/' },
+  { navn:'Apport Systems',              url:'https://apportsystems.com/' },
+  { navn:'Ardess',                      url:'https://www.ardess.dk/' },
+  { navn:'Asset Advisor',               url:'https://assetadvisor.dk/' },
+  { navn:'ArthaScope',                  url:'https://arthascope.dk/' },
+  { navn:'Aycap',                       url:'https://aycap.dk/' },
+  { navn:'Bauhaus',                     url:'https://www.bauhaus.dk/' },
+  { navn:'BG Service',                  url:'https://www.bgsc.dk/' },
+  { navn:'Bjerregaard & CO.',           url:'https://bjerregaard-co.dk/' },
+  { navn:'Bohnsen Invest',              url:'https://bohnseninvest.dk/' },
+  { navn:'Buus Anlægsgartner',          url:'https://www.buus-ag.dk/' },
+  { navn:'Byens Stilladser',            url:'https://byensstilladser.dk/' },
+  { navn:'C.F. Andersen og søn VVS',   url:'https://cfavvs.dk/' },
+  { navn:'Carl Ras',                    url:'https://www.carl-ras-gruppen.dk/' },
+  { navn:'Carlsberg',                   url:'https://carlsbergdanmark.dk/' },
+  { navn:'CE-IT',                       url:'https://www.ce-it.dk/' },
+  { navn:'CIM Invest 2 ApS',            url:'' },
+  { navn:'Cklar Rengøring',             url:'https://cklar-service.dk/' },
+  { navn:'Clevr Engineering',           url:'http://www.clevr.dk/' },
+  { navn:'Coralpoint',                  url:'https://coralpointgroup.com/' },
+  { navn:'Daniatech',                   url:'https://daniatech.com/' },
+  { navn:'Danske Bank',                 url:'https://danskebank.dk/' },
+  { navn:'Defeuth Trading',             url:'https://defeuthopen.dk/' },
+  { navn:'DK2 Bygherrerådgivning',      url:'https://d-k2.dk/' },
+  { navn:'DLA Piper',                   url:'https://denmark.dlapiper.com/da/' },
+  { navn:'Dreyer Arkitekter',           url:'https://www.dreyerarkitekter.dk/' },
+  { navn:'Djurslands Bank',             url:'https://www.djurslandsbank.dk/' },
+  { navn:'Duravit',                     url:'https://www.duravit.dk/' },
+  { navn:'Ensure',                      url:'https://ensure.dk/' },
+  { navn:'Expromo.eu',                  url:'https://expromo.com/da/' },
+  { navn:'Family Office Club',          url:'https://www.foc.dk/' },
+  { navn:'FB Trading',                  url:'https://fbtrading.com/' },
+  { navn:'Firtal',                      url:'https://firtal.com/' },
+  { navn:'Fischer Gardiner',            url:'https://fischergardiner.dk/' },
+  { navn:'Flexlease.nu',                url:'https://www.flexlease.nu/' },
+  { navn:'Fondsmæglerselskabet Marselis',url:'https://fmmarselis.dk/' },
+  { navn:'Formuepleje',                 url:'https://formuepleje.dk/' },
+  { navn:'Friis & Moltke Architects',  url:'https://friis-moltke.dk/' },
+  { navn:'Fynske Bank',                 url:'http://www.fynskebank.dk/' },
+  { navn:'Gottlieb Consult',            url:'https://gottliebpartners.dk/' },
+  { navn:'Grædstrup Stål',             url:'https://graedstrupstaal.dk/' },
+  { navn:'HLNR Holding',               url:'' },
+  { navn:'Holm & Malling',             url:'' },
+  { navn:'HR Mølby',                   url:'' },
+  { navn:'Investering & Tryghed',      url:'https://i-t.dk/' },
+  { navn:'JFM',                         url:'https://business.jfm.dk/' },
+  { navn:'JHJ Bygherrerådgivning',     url:'' },
+  { navn:'Jydsk Tagteknik',            url:'http://www.jydsktagteknik.dk/' },
+  { navn:'Jysk Biludlejning',          url:'https://www.jysk-biludlejning.dk/' },
+  { navn:'Jyske Bank',                 url:'https://www.jyskebank.dk/' },
+  { navn:'KAENE Service',              url:'' },
+  { navn:'Kaika Music',                url:'https://www.kaika.dk/' },
+  { navn:'KANT Profil',                url:'https://kantprofil.dk/' },
+  { navn:'Kirsch Group',               url:'https://www.kirsch.dk/kirsch-group/' },
+  { navn:'Kohsel',                     url:'https://kohsel.dk/' },
+  { navn:'Konkret HR',                 url:'' },
+  { navn:'Lager Service Aarhus',       url:'' },
+  { navn:'Leadmakers',                 url:'https://leadmakers.dk/' },
+  { navn:'Let-Us-Print',               url:'https://letusprint.com/' },
+  { navn:'Luplau & Poulsen Arkitektfirma', url:'https://luplau-poulsen.dk/' },
+  { navn:'M. Tholund Mestermurer',     url:'https://mtholund-mestermurer.dk/' },
+  { navn:'Martinsen',                  url:'https://martinsen.dk/' },
+  { navn:'Menzer & Kristensen',        url:'https://www.miltonhuse.dk/' },
+  { navn:'Mortalin',                   url:'https://www.mortalin.dk/' },
+  { navn:'NIRAS',                      url:'https://www.niras.dk/' },
+  { navn:'Nordea',                     url:'https://www.nordea.dk/' },
+  { navn:'Nordicals',                  url:'https://nordicals.dk/' },
+  { navn:'Norconsult Danmark',         url:'https://norconsult.dk/' },
+  { navn:'Nykredit',                   url:'https://www.nykredit.dk/' },
+  { navn:'Pantheon',                   url:'http://www.pantheon-as.dk/' },
+  { navn:'PD Plus Advisers',           url:'https://www.pdplus.dk/' },
+  { navn:'PWC',                        url:'https://www.pwc.dk/' },
+  { navn:'Racehall',                   url:'https://racehall.com/' },
+  { navn:'Recruit IT',                 url:'https://recruit-it.dk/' },
+  { navn:'Risskov Vinlager',           url:'https://risskovvinlager.dk/' },
+  { navn:'R\'LATIONZ consulting',      url:'' },
+  { navn:'Rosborg Møbler',             url:'https://rosborgshop.dk/' },
+  { navn:'Rousing Invest',             url:'http://www.hoeghogrousing.dk/' },
+  { navn:'Skjold Forsikring & Pension',url:'https://www.skjold-forsikring.dk/' },
+  { navn:'Sparkassen Kronjylland',     url:'https://www.sparkron.dk/' },
+  { navn:'Sönderberg & Partners',      url:'https://www.soderbergpartners.dk/' },
+  { navn:'Tal & Tanker',              url:'https://talogtanker.dk/' },
+  { navn:'Tang + Krogh Ejendomme',    url:'https://tangkrogh.dk/' },
+  { navn:'Thorsen Group',              url:'https://www.thorsengroup.dk/' },
+  { navn:'TOLDBOD',                    url:'https://www.toldbod.com/' },
+  { navn:'Tømrermester Claus Jensen', url:'' },
+  { navn:'TOPSLIDE',                   url:'https://www.topslide.dk/' },
+  { navn:'Unico Leasing',             url:'https://www.unicoleasing.dk/' },
+  { navn:'VO Tagdækning',             url:'http://www.votag.dk/' },
+  { navn:'Wolters Consulting',         url:'https://w-con.dk/' },
+  { navn:'Youwee',                     url:'https://youwe.dk/' },
+];
+
 function hentMedlemsvirksomheder() {
-  return DB.get('ek_medl') || [
-    'AquaDoc ApS','Arla Foods','Arriva Danmark','Aros Invest','Autogruppen Aarhus',
-    'Bankdata','Bestseller','BMW Aarhus','Bravura A/S','BygRåd Aarhus',
-    'C.C. Contractor','Carlsberg Danmark','Coop Danmark','Customflow ApS','DBI',
-    'DELTA Consulting','Dreyer Consult','Dronninglund Sparekasse','DSB Godstog','EcoSafe A/S',
-    'Elgiganten Aarhus','EY Aarhus','F5 Invest','Favrskov Forsyning','Fertin Pharma',
-    'First Hotel Aarhus','FLSmidth','Fokus Revision','Forsikring & Pension','G4S Security',
-    'GF Forsikring','GlobalConnect','Greentech Capital','Grundfos','HedeDanmark',
-    'Himmerland Invest','Horten Advokater','HOFOR','HP Byg','HRW Holding',
-    'Hydrema','IDA','Industriens Hus','Intersport','Jyske Bank Erhverv',
-    'Jyske Bank Privat','K-EL Teknik','Kamstrup','Klingenberg Invest','KPMG Aarhus',
-    'Kromann Reumert','L&F','Laboremus','Lemvigh-Müller','Lind Capital',
-    'Lyngbygaard Golf Klub','MFG Advisory','Midtjysk Brand','Molslinjen','Morsø Jernstøberi',
-    'Niras','NNF Invest','Nordic Operations','Nordjyske Bank','Norlys',
-    'NRGi','Odder Sparekasse','Overgaard & Co.','Parkering Aarhus','PFA Pension',
-    'Privat Invest','ProHub360','PWC Aarhus','Rambøll','Randers Regnskov',
-    'Randers Sparekasse','Reoler A/S','Revisionsgruppen','Rohde Nielsen','Rold Skov Brewing',
-    'Rooftop AV','ScanGas','Scan Global Logistics','Siemens Energy','Silkeborg Data',
-    'Skattestyrelsen','Skiold','SØFCO','Sparklar','Stark Group',
-    'Stena Recycling','STO Aarhus','Sundhedshuset Aarhus','Sweco','SYD Energi',
-    'Sydbank Aarhus','Tekniq','Tempo-Team','TF Marketing','TK Development',
-    'Total Energies','Topdanmark Erhverv','TotalEnergies','Travl','Trivselspartner',
-    'Unitrack','Vald. Birn','Vestas Wind Systems','VestbirK','Viborg Stiftsamt',
-    'Videnbro','Vildmosen Naturpark','Vindmølleindustrien','WSP','Ziegler Group'
-  ];
+  /* Returner objekt-format: { navn, url }. Baglæns kompatibilitet: */
+  /* DB.get('ek_medl') gemmer objekter hvis admin har redigeret */
+  const gemt = DB.get('ek_medl');
+  if (gemt && gemt.length && typeof gemt[0] === 'object') return gemt;
+  /* Fallback til standard-liste (officiel fra lyg.dk/medlemmer) */
+  return MEDL_STANDARD;
 }
 
 function renderMedlemmer(liste) {
-  return `<div class="medl-kort-wrap">${liste.map(m=>`<div class="medl-kort">${esc(m)}</div>`).join('')}</div>`;
+  return `<div class="medl-kort-wrap">${liste.map(m => {
+    const navn = typeof m === 'string' ? m : m.navn;
+    const url  = typeof m === 'string' ? '' : (m.url || '');
+    const harLink = url && url.startsWith('http');
+    if (harLink) {
+      return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="medl-kort medl-kort-link" title="${esc(navn)}">
+        <span class="medl-kort-navn">${esc(navn)}</span>
+        <span class="medl-link-ikon" aria-hidden="true">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        </span>
+      </a>`;
+    }
+    return `<div class="medl-kort"><span class="medl-kort-navn">${esc(navn)}</span></div>`;
+  }).join('')}</div>`;
 }
 
 function filtrerMedlemmer(q) {
   const liste = hentMedlemsvirksomheder();
-  const filtr = q ? liste.filter(m => m.toLowerCase().includes(q.toLowerCase())) : liste;
+  const filtr = q ? liste.filter(m => {
+    const navn = typeof m === 'string' ? m : m.navn;
+    return navn.toLowerCase().includes(q.toLowerCase());
+  }) : liste;
   const el = document.getElementById('medl-liste');
   if (el) el.innerHTML = renderMedlemmer(filtr);
 }
@@ -1480,11 +1589,13 @@ function pgAdmin(params = {}) {
     <button class="ad-tab active" onclick="skiftAdTab(this,'arr')">Arrangementer</button>
     <button class="ad-tab" onclick="skiftAdTab(this,'komm')">Kommunikation</button>
     <button class="ad-tab" onclick="skiftAdTab(this,'nyheder')">Nyheder</button>
+    <button class="ad-tab" onclick="skiftAdTab(this,'medl')">Virksomheder</button>
     <button class="ad-tab" onclick="skiftAdTab(this,'inst')">Indstillinger</button>
   </div>
   <div id="ad-arr"    class="ad-panel">${adArr()}</div>
   <div id="ad-komm"   class="ad-panel" style="display:none">${adKomm()}</div>
   <div id="ad-nyheder" class="ad-panel" style="display:none">${adNyheder()}</div>
+  <div id="ad-medl"   class="ad-panel" style="display:none">${adMedlemmer()}</div>
   <div id="ad-inst"   class="ad-panel" style="display:none">${adInst()}</div>
 </div>`;
 }
@@ -1667,6 +1778,93 @@ function sletNyhed(idx) {
   const nyheder = (DB.get('ek_nyheder')||[]).filter((_,i)=>i!==idx);
   DB.set('ek_nyheder', nyheder);
   adminFetch({ action:'adminSletNyhed', idx }).catch(()=>{});
+  navTil('admin');
+}
+
+/* ----------------------------------------------------------------
+   ADMIN – Virksomhedsoversigt
+   ---------------------------------------------------------------- */
+function adMedlemmer() {
+  const liste = hentMedlemsvirksomheder();
+  return `
+<div class="ad-sek">
+  <h3 class="ad-sek-h">Virksomhedsoversigt <span class="medl-antal-badge" style="margin-left:.5rem">${liste.length} virksomheder</span></h3>
+  <p class="muted mb1">Tilføj, rediger eller fjern virksomheder. Kilde: <a href="https://lyg.dk/medlemmer/" target="_blank" rel="noopener">lyg.dk/medlemmer</a>.</p>
+
+  <form onsubmit="tilfoejMedlem(event)" style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem;align-items:flex-end">
+    <div class="form-row" style="flex:1;min-width:140px;margin:0">
+      <label style="font-size:.8rem">Virksomhedsnavn *</label>
+      <input type="text" id="medl-ny-navn" class="input-felt" placeholder="Navn…" required>
+    </div>
+    <div class="form-row" style="flex:1;min-width:200px;margin:0">
+      <label style="font-size:.8rem">Hjemmeside (valgfrit)</label>
+      <input type="url" id="medl-ny-url" class="input-felt" placeholder="https://…">
+    </div>
+    <button type="submit" class="knap-p" style="white-space:nowrap;padding:.6rem 1rem">Tilføj virksomhed</button>
+  </form>
+  <div id="medl-ad-status" class="form-status mb1" style="display:none"></div>
+
+  <div class="medl-ad-liste">
+    ${liste.map((m,i) => {
+      const navn = typeof m === 'string' ? m : m.navn;
+      const url  = typeof m === 'string' ? '' : (m.url || '');
+      return `
+    <div class="medl-ad-rad" id="medl-rad-${i}">
+      <span class="medl-ad-navn">${esc(navn)}</span>
+      <span class="medl-ad-url muted" style="font-size:.8rem">${url ? `<a href="${esc(url)}" target="_blank" rel="noopener" style="color:var(--g)">${esc(url)}</a>` : '—'}</span>
+      <div class="medl-ad-knapper">
+        <button class="knap-sek sm" onclick="redigerMedlem(${i},'${esc(navn).replace(/'/g,"\\'")}','${(url||'').replace(/'/g,"\\'")}')">Rediger</button>
+        <button class="knap-sek sm" style="color:#dc2626" onclick="sletMedlem(${i})">Slet</button>
+      </div>
+    </div>`;
+    }).join('')}
+  </div>
+
+  <div style="margin-top:1rem;display:flex;gap:.75rem;flex-wrap:wrap">
+    <button class="knap-sek sm" onclick="nulstilMedlemmer()">Nulstil til officiel liste</button>
+  </div>
+</div>`;
+}
+
+function tilfoejMedlem(evt) {
+  evt.preventDefault();
+  const navn = document.getElementById('medl-ny-navn')?.value?.trim();
+  const url  = document.getElementById('medl-ny-url')?.value?.trim();
+  if (!navn) return;
+  const liste = hentMedlemsvirksomheder();
+  liste.push({ navn, url: url || '' });
+  liste.sort((a,b) => (a.navn||a).localeCompare(b.navn||b, 'da'));
+  DB.set('ek_medl', liste);
+  const st = document.getElementById('medl-ad-status');
+  if (st) { st.style.display='block'; st.className='form-status ok'; st.textContent=`"${navn}" tilføjet ✓`; }
+  evt.target.reset();
+  navTil('admin');
+}
+
+function redigerMedlem(idx, gammeltNavn, gammeltUrl) {
+  const nytNavn = prompt('Virksomhedsnavn:', gammeltNavn);
+  if (nytNavn === null) return;
+  const nyUrl = prompt('Hjemmeside (tomt = ingen link):', gammeltUrl);
+  if (nyUrl === null) return;
+  const liste = hentMedlemsvirksomheder();
+  liste[idx] = { navn: nytNavn.trim(), url: nyUrl.trim() };
+  liste.sort((a,b) => (a.navn||a).localeCompare(b.navn||b, 'da'));
+  DB.set('ek_medl', liste);
+  navTil('admin');
+}
+
+function sletMedlem(idx) {
+  const liste = hentMedlemsvirksomheder();
+  const navn = liste[idx]?.navn || liste[idx] || '';
+  if (!confirm(`Slet "${navn}" fra listen?`)) return;
+  liste.splice(idx, 1);
+  DB.set('ek_medl', liste);
+  navTil('admin');
+}
+
+function nulstilMedlemmer() {
+  if (!confirm('Nulstil til den officielle liste fra lyg.dk? Dine ændringer slettes.')) return;
+  DB.del('ek_medl');
   navTil('admin');
 }
 

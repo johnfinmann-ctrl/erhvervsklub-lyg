@@ -833,16 +833,75 @@ textarea.input-felt { resize: vertical; }
 .pwa-sek { border: 1px dashed var(--bord); }
 .pwa-guide { margin-top: .5rem; }
 .medl-soeg { margin-bottom: .75rem; }
-.medl-grid .medl-kort-wrap { display: flex; flex-wrap: wrap; gap: .4rem; }
+.medl-grid .medl-kort-wrap { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+/* Medlemshoved: overskrift + tæller på samme linje */
+.medl-hoved { display:flex; align-items:baseline; gap:.75rem; flex-wrap:wrap; margin-bottom:.6rem; }
+.medl-hoved .sek-h { margin-bottom: 0; }
+.medl-antal-badge {
+  background: linear-gradient(135deg,var(--g),var(--g2));
+  color: var(--p);
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  padding: .18rem .6rem;
+  border-radius: 20px;
+}
+.medl-kilde-note {
+  margin-top: .75rem;
+  font-size: .75rem;
+  color: var(--muted);
+  text-align: right;
+}
+.guld-link { color: var(--g); text-decoration: underline; }
+
+/* Virksomhedskort – cremet design med champagneguld kant */
 .medl-kort {
-  background: var(--bg);
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  background: var(--cr);
   border-radius: var(--r-s);
-  padding: .35rem .65rem;
+  padding: .38rem .7rem;
   font-size: .78rem;
   color: var(--txt2);
   font-weight: 500;
-  border: 1px solid var(--bord);
+  border: 1px solid color-mix(in srgb, var(--g) 35%, transparent);
+  transition: none;
 }
+/* Klikbare kort (med link) */
+a.medl-kort-link {
+  text-decoration: none;
+  cursor: pointer;
+  transition: background .15s, border-color .15s, transform .12s;
+}
+a.medl-kort-link:hover {
+  background: color-mix(in srgb, var(--g) 12%, var(--cr));
+  border-color: var(--g);
+  color: var(--p);
+  transform: translateY(-1px);
+}
+a.medl-kort-link:hover .medl-link-ikon { opacity: 1; color: var(--g); }
+.medl-link-ikon {
+  flex-shrink: 0;
+  opacity: .45;
+  color: var(--g);
+  line-height: 1;
+  display: inline-flex;
+  transition: opacity .15s;
+}
+.medl-kort-navn { flex: 1; }
+
+/* Admin – virksomhedsliste */
+.medl-ad-liste { display:flex; flex-direction:column; gap:.4rem; max-height:60vh; overflow-y:auto; }
+.medl-ad-rad {
+  display:flex; align-items:center; gap:.75rem; flex-wrap:wrap;
+  background: var(--bg); border:1px solid var(--bord); border-radius:var(--r-s);
+  padding:.4rem .75rem; font-size:.82rem;
+}
+.medl-ad-navn { font-weight:600; flex:1; min-width:120px; }
+.medl-ad-url { flex:2; min-width:120px; word-break:break-all; }
+.medl-ad-knapper { display:flex; gap:.35rem; flex-shrink:0; }
 
 /* ================================================================
    EK-GOLF
