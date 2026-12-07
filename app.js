@@ -500,6 +500,9 @@ function efterRender(side, params) {
     hentForsideTilmelding();
     setTimeout(heroInit, 100);
   }
+  if (side === 'om') {
+    setTimeout(lkInit, 80);
+  }
 }
 
 /* ================================================================
@@ -1224,66 +1227,58 @@ function pgOm(params = {}) {
 
     <!-- LYG Business Compass -->
     <div class="lyg-kompas-wrap" id="lyg-kompas-sek">
-      <p class="mag-eyebrow" style="margin:0 0 .5rem">LYG Business Compass</p>
-      <p class="lyg-kompas-intro">Fire hjørnesten i Erhvervsklubben — tryk for at udforske</p>
+      <p class="mag-eyebrow" style="margin:0 0 .4rem">LYG Business Compass</p>
+      <p class="lyg-kompas-intro">Fire hjørnesten i Erhvervsklubben — vælg et felt</p>
       <div class="lyg-kompas-scene">
 
-        <!-- Kompas-cirkel -->
-        <div class="lyg-kompas-ring" id="lk-ring" aria-label="LYG Business Compass">
+        <!-- Kompas: ét samlet SVG med 4 klikbare segmenter -->
+        <div class="lk-kompas-container">
+          <svg class="lk-svg" viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg" aria-label="LYG Business Compass">
 
-          <!-- Segment: Golf (top) -->
-          <button class="lk-seg lk-top" data-seg="golf" aria-label="Golf" onclick="lkAktiver('golf',this)">
-            <svg class="lk-seg-svg" viewBox="0 0 200 200" aria-hidden="true">
-              <path class="lk-path" d="M100,100 L57.3,14.6 A90,90 0 0,1 142.7,14.6 Z"/>
-            </svg>
-            <span class="lk-seg-label">Golf</span>
-            <span class="lk-seg-ikon">⛳</span>
-          </button>
+            <!-- Segment TOP: Golf — kvartkreds øverst -->
+            <path class="lk-seg" id="lk-golf"
+              d="M150,150 L150,55 A95,95 0 0,1 245,150 Z"
+              onclick="lkAktiver('golf')" tabindex="0" role="button" aria-label="Golf"/>
+            <text class="lk-label" x="197" y="118" text-anchor="middle">Golf</text>
 
-          <!-- Segment: Netværk (højre) -->
-          <button class="lk-seg lk-ret" data-seg="netvaerk" aria-label="Netværk" onclick="lkAktiver('netvaerk',this)">
-            <svg class="lk-seg-svg" viewBox="0 0 200 200" aria-hidden="true">
-              <path class="lk-path" d="M100,100 L185.4,57.3 A90,90 0 0,1 185.4,142.7 Z"/>
-            </svg>
-            <span class="lk-seg-label">Netværk</span>
-            <span class="lk-seg-ikon">🤝</span>
-          </button>
+            <!-- Segment HØJRE: Netværk — kvartkreds højre -->
+            <path class="lk-seg" id="lk-netvaerk"
+              d="M150,150 L245,150 A95,95 0 0,1 150,245 Z"
+              onclick="lkAktiver('netvaerk')" tabindex="0" role="button" aria-label="Netværk"/>
+            <text class="lk-label" x="197" y="193" text-anchor="middle">Netværk</text>
 
-          <!-- Segment: Erhverv (bund) -->
-          <button class="lk-seg lk-bund" data-seg="erhverv" aria-label="Erhverv" onclick="lkAktiver('erhverv',this)">
-            <svg class="lk-seg-svg" viewBox="0 0 200 200" aria-hidden="true">
-              <path class="lk-path" d="M100,100 L142.7,185.4 A90,90 0 0,1 57.3,185.4 Z"/>
-            </svg>
-            <span class="lk-seg-label">Erhverv</span>
-            <span class="lk-seg-ikon">💼</span>
-          </button>
+            <!-- Segment BUND: Erhverv — kvartkreds neden -->
+            <path class="lk-seg" id="lk-erhverv"
+              d="M150,150 L150,245 A95,95 0 0,1 55,150 Z"
+              onclick="lkAktiver('erhverv')" tabindex="0" role="button" aria-label="Erhverv"/>
+            <text class="lk-label" x="103" y="193" text-anchor="middle">Erhverv</text>
 
-          <!-- Segment: Fordele (venstre) -->
-          <button class="lk-seg lk-ven" data-seg="fordele" aria-label="Fordele" onclick="lkAktiver('fordele',this)">
-            <svg class="lk-seg-svg" viewBox="0 0 200 200" aria-hidden="true">
-              <path class="lk-path" d="M100,100 L14.6,142.7 A90,90 0 0,1 14.6,57.3 Z"/>
-            </svg>
-            <span class="lk-seg-label">Fordele</span>
-            <span class="lk-seg-ikon">🏆</span>
-          </button>
+            <!-- Segment VENSTRE: Fordele — kvartkreds venstre -->
+            <path class="lk-seg" id="lk-fordele"
+              d="M150,150 L55,150 A95,95 0 0,1 150,55 Z"
+              onclick="lkAktiver('fordele')" tabindex="0" role="button" aria-label="Fordele"/>
+            <text class="lk-label" x="103" y="118" text-anchor="middle">Fordele</text>
 
-          <!-- Guld-ring (dekorativ) -->
-          <div class="lk-guld-ring" aria-hidden="true"></div>
+            <!-- Skillelinjer -->
+            <line x1="150" y1="55" x2="150" y2="245" stroke="var(--cr)" stroke-width="2.5"/>
+            <line x1="55" y1="150" x2="245" y2="150" stroke="var(--cr)" stroke-width="2.5"/>
 
-          <!-- Centrum med LYG-logo -->
-          <div class="lk-centrum" aria-hidden="true">
-            <img src="${CONFIG.billeder.logo}" alt="LYG" class="lk-logo" onerror="this.style.display='none'">
-          </div>
+            <!-- Guldring -->
+            <circle cx="150" cy="150" r="96" fill="none" stroke="var(--g)" stroke-width="2"/>
 
-        </div><!-- /lk-ring -->
+            <!-- Centrum hvid cirkel -->
+            <circle cx="150" cy="150" r="38" fill="var(--cr)" stroke="var(--g)" stroke-width="1.5"/>
 
-        <!-- Indholds-panel til højre/under kompasset -->
+            <!-- LYG-logo i centrum via foreignObject -->
+            <image href="${CONFIG.billeder.logo}" x="118" y="118" width="64" height="64"
+              clip-path="circle(32px at 32px 32px)" preserveAspectRatio="xMidYMid meet"/>
+
+          </svg>
+        </div>
+
+        <!-- Indholds-panel -->
         <div class="lk-panel" id="lk-panel" aria-live="polite">
-          <div class="lk-panel-indre" id="lk-panel-indre">
-            <div class="lk-default-state">
-              <p class="lk-default-tekst">Tryk på et af de fire felter for at udforske Erhvervsklubbens tilbud.</p>
-            </div>
-          </div>
+          <div class="lk-panel-indre" id="lk-panel-indre"></div>
         </div>
 
       </div><!-- /lyg-kompas-scene -->
@@ -1349,70 +1344,65 @@ function pgOm(params = {}) {
    ================================================================ */
 const LK_DATA = {
   golf: {
-    titel:    'Golf hos LYG',
-    billede:  'images/kenburns-01-golfbane.jpg',
-    tekst:    'Lyngbygaard Golf tilbyder professionelle rammer på en af Jyllands smukkeste baner. Som erhvervsmedlem har du adgang til EK-Golf-onsdagene og eksklusive golfturneringer — uanset om du er nybegynder eller erfaren spiller.',
-    knap:     { label:'Se kalender', side:'kalender' }
+    titel:   'Golf hos LYG',
+    billede: 'images/kenburns-01-golfbane.jpg',
+    tekst:   'Lyngbygaard Golf tilbyder professionelle rammer på en af Jyllands smukkeste baner. Som erhvervsmedlem har du adgang til EK-Golf-onsdagene og eksklusive golfturneringer — uanset om du er nybegynder eller erfaren spiller.',
+    knap:    { label: 'Se kalender', side: 'kalender' }
   },
   netvaerk: {
-    titel:    'Stærkt netværk',
-    billede:  'images/kenburns-02-klubhus.jpg',
-    tekst:    'Over 100 virksomheder og beslutningstagere i Aarhus-regionen mødes i Erhvervsklubben. Vores arrangementer sætter rammen for relationer, der rækker ud over handslaget — og ind i forretningerne.',
-    knap:     { label:'Se arrangementer', side:'kalender' }
+    titel:   'Stærkt netværk',
+    billede: 'images/kenburns-02-klubhus.jpg',
+    tekst:   'Over 100 virksomheder og beslutningstagere i Aarhus-regionen mødes i Erhvervsklubben. Vores arrangementer sætter rammen for relationer, der rækker ud over handslaget — og ind i forretningerne.',
+    knap:    { label: 'Se arrangementer', side: 'kalender' }
   },
   erhverv: {
-    titel:    'Erhvervsfokus',
-    billede:  'images/kenburns-03-golfspiller.jpg',
-    tekst:    'Erhvervsklubben er et professionelt forum med plads til uformel snak og direkte dialog. Foredrag, rundbordssamtaler og netværksaftener giver dig input og indsigt, der styrker din forretning.',
-    knap:     { label:'Bliv medlem', side:'kontakt' }
+    titel:   'Erhvervsfokus',
+    billede: 'images/kenburns-03-golfspiller.jpg',
+    tekst:   'Erhvervsklubben er et professionelt forum med plads til uformel snak og direkte dialog. Foredrag, rundbordssamtaler og netværksaftener giver dig input og indsigt, der styrker din forretning.',
+    knap:    { label: 'Bliv medlem', side: 'kontakt' }
   },
   fordele: {
-    titel:    'Eksklusive fordele',
-    billede:  'images/kenburns-04-portraet.jpg',
-    tekst:    'Erhvervsmedlemmer hos LYG får adgang til særlige priser, fortrinsret til arrangementer, synlighed i netværket og en markant tilstedeværelse i regionens stærkeste forretningsfællesskab.',
-    knap:     { label:'Se fordele', side:'kontakt' }
+    titel:   'Eksklusive fordele',
+    billede: 'images/kenburns-04-portraet.jpg',
+    tekst:   'Erhvervsmedlemmer hos LYG får adgang til særlige priser, fortrinsret til arrangementer, synlighed i netværket og en markant tilstedeværelse i regionens stærkeste forretningsfællesskab.',
+    knap:    { label: 'Se fordele', side: 'kontakt' }
   }
 };
 
-let _lkAktivt = null;
-
-function lkAktiver(seg, btn) {
+function lkAktiver(seg) {
   const data = LK_DATA[seg];
   if (!data) return;
 
-  // Fjern aktiv-klasse fra alle segmenter
+  // Opdater aktiv segment i SVG
   document.querySelectorAll('.lk-seg').forEach(el => el.classList.remove('lk-aktiv'));
+  const segEl = document.getElementById('lk-' + seg);
+  if (segEl) segEl.classList.add('lk-aktiv');
 
-  // Toggle: klik på samme segment lukker
-  if (_lkAktivt === seg) {
-    _lkAktivt = null;
-    const panel = document.getElementById('lk-panel-indre');
-    if (panel) panel.innerHTML = `<div class="lk-default-state"><p class="lk-default-tekst">Tryk på et af de fire felter for at udforske Erhvervsklubbens tilbud.</p></div>`;
-    return;
-  }
-
-  _lkAktivt = seg;
-  if (btn) btn.classList.add('lk-aktiv');
-
+  // Opdater panel — panel forbliver altid vist
   const panel = document.getElementById('lk-panel-indre');
   if (!panel) return;
 
   panel.classList.remove('lk-panel-fade');
-  void panel.offsetWidth; // reflow
+  void panel.offsetWidth;
   panel.classList.add('lk-panel-fade');
 
   panel.innerHTML = `
     <div class="lk-kort">
       <div class="lk-kort-billede-wrap">
-        <img src="${esc(data.billede)}" alt="${esc(data.titel)}" class="lk-kort-billede"
+        <img src="${data.billede}" alt="${esc(data.titel)}" class="lk-kort-billede"
           onerror="this.closest('.lk-kort-billede-wrap').style.display='none'">
       </div>
       <div class="lk-kort-tekst">
         <h3 class="lk-kort-titel">${esc(data.titel)}</h3>
         <p class="lk-kort-beskrivelse">${esc(data.tekst)}</p>
-        <button class="knap-p sm" onclick="navTil('${esc(data.knap.side)}')">${esc(data.knap.label)} →</button>
+        <button class="knap-p sm" onclick="navTil('${data.knap.side}')">${esc(data.knap.label)} →</button>
       </div>
     </div>`;
+}
+
+function lkInit() {
+  // Vælg Golf som standard når siden er indlæst
+  setTimeout(() => lkAktiver('golf'), 50);
 }
 
 /* Officielle medlemsvirksomheder fra lyg.dk/medlemmer/ — opdateret december 2026 */
