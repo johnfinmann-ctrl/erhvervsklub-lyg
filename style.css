@@ -3343,23 +3343,25 @@ body {
 }
 .ek-popup-kort {
   background: var(--p); color: #fff;
-  border-radius: 14px; max-width: 420px; width: 100%;
-  box-shadow: 0 20px 60px rgba(0,0,0,.45);
+  border-radius: 14px; max-width: 460px; width: 100%;
+  box-shadow: 0 20px 60px rgba(0,0,0,.55), 0 0 0 1px rgba(184,151,58,.18);
   position: relative; overflow: hidden;
 }
 .ek-popup-kort::before {
-  content:''; position:absolute; top:0; left:0; right:0; height:3px;
+  content:''; position:absolute; top:0; left:0; right:0; height:3px; z-index:2;
   background: linear-gradient(90deg, transparent, var(--g), var(--g2), transparent);
 }
 .ek-popup-luk {
-  position: absolute; top: .75rem; right: .75rem;
-  background: rgba(255,255,255,.12); border: none; border-radius: 50%;
-  width: 32px; height: 32px; cursor: pointer; color: rgba(255,255,255,.8);
+  position: absolute; top: .75rem; right: .75rem; z-index: 10;
+  background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.2);
+  border-radius: 50%;
+  width: 34px; height: 34px; cursor: pointer; color: rgba(255,255,255,.9);
   display: flex; align-items: center; justify-content: center;
   transition: background .2s;
+  backdrop-filter: blur(4px);
 }
-.ek-popup-luk:hover { background: rgba(255,255,255,.22); }
-.ek-popup-indhold { padding: 1.75rem 1.5rem .75rem; }
+.ek-popup-luk:hover { background: rgba(0,0,0,.55); }
+.ek-popup-indhold { padding: 1.1rem 1.5rem .75rem; }
 .ek-popup-footer {
   padding: .75rem 1.5rem 1.25rem;
   border-top: 1px solid rgba(255,255,255,.1);
@@ -3372,32 +3374,76 @@ body {
 
 /* Pop-up: arrangement-indhold */
 .ek-popup-eyebrow {
-  font-size: .72rem; letter-spacing: .12em; text-transform: uppercase;
-  color: var(--g); margin-bottom: .4rem;
+  font-size: .68rem; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--g2); margin-bottom: .35rem; font-weight: 600;
 }
 .ek-popup-titre {
-  font-size: 1.35rem; font-weight: 800; line-height: 1.2;
-  margin-bottom: .5rem;
+  font-size: 1.45rem; font-weight: 800; line-height: 1.18;
+  margin-bottom: .4rem; letter-spacing: -.01em;
+  /* Luxury typography */
+  font-family: Georgia, 'Times New Roman', serif;
+  color: #fff;
 }
 .ek-popup-dato {
-  font-size: .85rem; color: rgba(255,255,255,.65);
-  margin-bottom: .9rem;
+  font-size: .82rem; color: rgba(255,255,255,.58);
+  margin-bottom: .75rem; font-style: italic;
+  letter-spacing: .03em;
 }
 .ek-popup-billede-wrap {
-  margin: .75rem 0 1rem;
-  border-radius: 8px; overflow: hidden;
+  margin: 0 0 1rem;
+  border-radius: 10px; overflow: hidden;
   aspect-ratio: 16/7;
+  box-shadow: 0 4px 16px rgba(0,0,0,.35);
 }
 .ek-popup-billede-wrap img {
   width: 100%; height: 100%; object-fit: cover;
-  border-radius: 8px;
+  display: block;
+}
+.ek-popup-salgstekst {
+  font-size: .84rem; line-height: 1.55;
+  color: rgba(245,240,230,.72);
+  margin: .4rem 0 .85rem;
+  font-style: italic;
 }
 .ek-popup-wave {
   position: absolute; bottom: 0; left: 0; right: 0;
-  height: 40px; opacity: .15; pointer-events: none;
+  height: 40px; pointer-events: none;
 }
 .ek-popup-cta {
   display: flex; gap: .6rem; flex-wrap: wrap; margin-top: 1rem;
+}
+/* Luxury golden CTA button */
+.ek-popup-cta-btn {
+  display: inline-flex; align-items: center; gap: .5rem;
+  background: linear-gradient(135deg, var(--g), var(--g2) 60%, var(--g));
+  background-size: 200% 100%; background-position: 0% 0%;
+  color: var(--p); font-size: .88rem; font-weight: 700;
+  border: none; border-radius: 8px;
+  padding: .72rem 1.3rem; cursor: pointer;
+  letter-spacing: .04em; text-transform: uppercase;
+  text-decoration: none;
+  transition: background-position .4s ease, box-shadow .2s;
+  box-shadow: 0 4px 16px rgba(184,151,58,.35);
+  width: 100%; justify-content: center;
+}
+.ek-popup-cta-btn:hover {
+  background-position: 100% 0%;
+  box-shadow: 0 6px 24px rgba(184,151,58,.55);
+}
+.ek-popup-cta-btn svg { flex-shrink: 0; }
+/* Externe links i popup */
+.ek-popup-ext-links {
+  display: flex; flex-wrap: wrap; gap: .4rem;
+  margin-top: .75rem;
+}
+.ek-popup-ext-link {
+  display: inline-flex; align-items: center; gap: .3rem;
+  font-size: .75rem; color: var(--g2); text-decoration: none;
+  border: 1px solid rgba(212,176,90,.3); border-radius: 20px;
+  padding: .2rem .6rem; transition: border-color .15s, background .15s;
+}
+.ek-popup-ext-link:hover {
+  border-color: var(--g); background: rgba(184,151,58,.12);
 }
 .ek-popup-pladser {
   font-size: .8rem; color: rgba(255,255,255,.55);
@@ -3415,6 +3461,62 @@ body {
   margin-bottom: 1rem;
 }
 .ek-popup-admin-ikon svg { stroke: var(--g); width: 24px; height: 24px; }
+
+/* ── Kalender: arrangement-billede og salgstekst ───────────── */
+.tour-det-billede {
+  margin: 0 0 1rem;
+  border-radius: 8px; overflow: hidden;
+  aspect-ratio: 16/6;
+}
+.tour-det-billede img {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+}
+.tour-det-salgstekst {
+  font-size: .88rem; line-height: 1.6;
+  color: var(--p); font-style: italic;
+  margin: 0 0 .75rem;
+  padding: .75rem 1rem;
+  background: color-mix(in srgb, var(--g) 8%, var(--cr));
+  border-left: 3px solid var(--g);
+  border-radius: 0 6px 6px 0;
+}
+/* Kalender: externe links */
+.tour-det-ext-links {
+  display: flex; flex-wrap: wrap; gap: .4rem;
+  margin-top: .85rem; padding-top: .75rem;
+  border-top: 1px solid rgba(13,43,26,.12);
+}
+.tour-det-ext-link {
+  display: inline-flex; align-items: center; gap: .3rem;
+  font-size: .78rem; color: var(--g);
+  text-decoration: none; border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--g) 35%, transparent);
+  padding: .2rem .65rem;
+  transition: border-color .15s, background .15s;
+}
+.tour-det-ext-link:hover {
+  border-color: var(--g); background: color-mix(in srgb, var(--g) 10%, transparent);
+}
+
+/* ── Admin: arrangement promo-panel ─────────────────────────── */
+.arr-promo-panel {
+  background: color-mix(in srgb, var(--p) 5%, var(--cr));
+  border: 1px solid color-mix(in srgb, var(--g) 25%, transparent);
+  border-radius: 8px; padding: 1.1rem 1rem 1rem;
+  margin-bottom: .4rem;
+}
+.arr-promo-form .form-row { margin-bottom: .9rem; }
+.arr-promo-form small.muted {
+  display: block; font-size: .73rem; color: rgba(13,43,26,.5);
+  margin-top: .25rem;
+}
+.promo-link-rad {
+  display: flex; gap: .5rem; align-items: center;
+  margin-bottom: .4rem; flex-wrap: wrap;
+}
+.aka-billede-ok {
+  display: block; font-size: .72rem; margin-top: .15rem;
+}
 
 /* ── Ledige pladser badge ───────────────────────────────────── */
 .pladser-badge {

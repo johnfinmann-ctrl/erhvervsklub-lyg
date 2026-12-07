@@ -1,6 +1,14 @@
 /* ================================================================
-   LYNGBYGAARD ERHVERVSKLUB — app.js v9.3.0
+   LYNGBYGAARD ERHVERVSKLUB — app.js v9.4.0
    Al konfiguration samlet øverst. Ret her – ingen andre steder.
+
+   CHANGELOG v9.4:
+   · Event Promotion Design: individuelle billeder og salgstekster
+   · Pop-up: motivationsbillede, luxury typography, gylden CTA-knap
+   · Kalender: promobillede, kursiveret salgstekst, externe links
+   · Admin: rediger billede, salgstekst og links pr. arrangement
+   · Fælles datakilde via hentAktiveArr() med promo-overlay
+   · Forhåndsvis popup direkte fra admin
 
    CHANGELOG v9.3:
    · Virksomhedsoversigt: officielle 99 medlemmer fra lyg.dk/medlemmer
@@ -112,12 +120,14 @@ const ARR_2027 = [
     sted: 'Information følger',
     type: 'Golf / Netværk',
     besk: 'Indoor golf på simulator. Netværk og konkurrence i trygge rammer — ideel til vinternetværk.',
+    salgstekst: 'Oplev golfens spænding indendørs midt om vinteren. SIM-Golf giver dig den autentiske golffornemmelse på verdens bedste baner — uden kulde og uden kompromis på niveauet. Et perfekt sted at netværke og måle kræfter med kollegerne.',
+    billede: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/55/Golf_simulator.jpg/1280px-Golf_simulator.jpg',
+    eksterneLinks: [],
     maks: null,
     frist: null,
     pris: 'Information følger',
     aaben: true,
-    status: 'aktiv',
-    billede: ''
+    status: 'aktiv'
   },
   {
     id: 'e27-02',
@@ -127,12 +137,14 @@ const ARR_2027 = [
     sted: 'Information følger',
     type: 'Golf / Netværk',
     besk: 'Anden runde med indoor golf på simulator. God mulighed for netværk inden udendørssæsonens start.',
+    salgstekst: 'Anden chance for at vise hvad du er lavet af på simulatoren. Bring en kollega og oplev det fællesskab og den sportslige rivalisering, der gør SIM-Golf til et highlight i februar og marts.',
+    billede: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/55/Golf_simulator.jpg/1280px-Golf_simulator.jpg',
+    eksterneLinks: [],
     maks: null,
     frist: null,
     pris: 'Information følger',
     aaben: true,
-    status: 'aktiv',
-    billede: ''
+    status: 'aktiv'
   },
   {
     id: 'e27-03',
@@ -142,12 +154,16 @@ const ARR_2027 = [
     sted: 'TrygFondens Familiehus, AUH Skejby',
     type: 'Netværk / Besøg',
     besk: 'Erhvervsklubbens besøg hos TrygFondens Familiehus på Aarhus Universitetshospital i Skejby.',
+    salgstekst: 'TrygFondens Familiehus er et enestående sted, der støtter familier i krise. Kom med os på et autentisk besøg og hør om det arbejde, der gør en reel forskel — og se med egne øjne, hvad din virksomheds sociale engagement kan støtte op om.',
+    billede: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9d/Aarhus_University_Hospital_at_N%C3%B8rrebrogade.jpg/1280px-Aarhus_University_Hospital_at_N%C3%B8rrebrogade.jpg',
+    eksterneLinks: [
+      { tekst: 'TrygFondens Familiehus', url: 'https://www.trygfonden.dk/familiehusetpaaauH' }
+    ],
     maks: null,
     frist: null,
     pris: 'Information følger',
     aaben: true,
-    status: 'aktiv',
-    billede: ''
+    status: 'aktiv'
   },
   {
     id: 'e27-04',
@@ -157,12 +173,16 @@ const ARR_2027 = [
     sted: 'Information følger',
     type: 'Kultur / Socialt',
     besk: 'Aften med GNAGS-koncert og middag — en hyggelig og uformel oplevelse for erhvervsklubbens medlemmer.',
+    salgstekst: 'GNAGS er et af Danmarks mest elskede rockbands med over 50 år på bagen. En aften med hits som "Hvid Vinter", god mad og godt selskab — det er erhvervsliv på den bedste måde. Tag din partner med til en uforglemmelig aften.',
+    billede: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Concert_audience.jpg/1280px-Concert_audience.jpg',
+    eksterneLinks: [
+      { tekst: 'GNAGS officiel hjemmeside', url: 'https://www.gnags.dk' }
+    ],
     maks: null,
     frist: null,
     pris: 'Information følger',
     aaben: true,
-    status: 'aktiv',
-    billede: ''
+    status: 'aktiv'
   },
   {
     id: 'e27-05',
@@ -173,12 +193,17 @@ const ARR_2027 = [
     sted: 'Marco Simone Golf & Country Club, Rom',
     type: 'Golfrejse',
     besk: 'Firedages golfrejse til Marco Simone Golf & Country Club i Rom — stedet for Ryder Cup 2023.',
+    salgstekst: 'Spil på samme bane, der i 2023 husede Ryder Cup — Europas triumf i hjertet af Rom. Marco Simone Golf & Country Club er en historisk 18-hullers parklandsbane med panoramaudsigt over Tiberdalen. Forén eksklusiv golf med smagen af italiensk liv, kultur og gastronomi.',
+    billede: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/53/Ryder_Cup_2023_at_Marco_Simone.jpg/1280px-Ryder_Cup_2023_at_Marco_Simone.jpg',
+    eksterneLinks: [
+      { tekst: 'Marco Simone Golf & Country Club', url: 'https://www.marcosimone.it' },
+      { tekst: 'Ryder Cup 2023 — officielt site', url: 'https://rydercup.com' }
+    ],
     maks: null,
     frist: null,
     pris: 'Information følger',
     aaben: true,
-    status: 'aktiv',
-    billede: ''
+    status: 'aktiv'
   },
   {
     id: 'e27-06',
@@ -188,12 +213,16 @@ const ARR_2027 = [
     sted: 'Tange Sø',
     type: 'Golf / Natur',
     besk: 'Arrangement ved Tange Sø — Danmarks største indsø. Information om program og indhold følger.',
+    salgstekst: 'Tange Sø er et unikt naturområde i hjertet af Jylland — smuk natur, frisk luft og ro. Et arrangement der kombinerer det uformelle og afslappende med gode samtaler og stærkt netværk. Program offentliggøres snart.',
+    billede: 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/fd/Tange_S%C3%B8_Gudenaadalen.JPG/1280px-Tange_S%C3%B8_Gudenaadalen.JPG',
+    eksterneLinks: [
+      { tekst: 'Tangeværket og Tange Sø', url: 'https://www.tangevaerket.dk' }
+    ],
     maks: null,
     frist: null,
     pris: 'Information følger',
     aaben: true,
-    status: 'aktiv',
-    billede: ''
+    status: 'aktiv'
   },
   {
     id: 'e27-07',
@@ -204,12 +233,16 @@ const ARR_2027 = [
     sted: 'Barsebäck Golf & Country Club, Sverige',
     type: 'Golfrejse',
     besk: 'Todages golftur til Barsebäck Golf & Country Club i Sverige — klassisk bane med fin atmosfære.',
+    salgstekst: 'Barsebäck Golf & Country Club er en af Skandinaviens fineste golfklubber med to topbaner ved Øresunds kyststrækning. Kombinér en klassisk runde på den ikoniske Häckeberga-bane med et afslappet socialt program og god mad. Perfekt for den lille ekskursion over sundet.',
+    billede: 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f3/Barseb%C3%A4ck_Resort.jpg/1280px-Barseb%C3%A4ck_Resort.jpg',
+    eksterneLinks: [
+      { tekst: 'Barsebäck Golf & Country Club', url: 'https://www.barsebackresort.se' }
+    ],
     maks: null,
     frist: null,
     pris: 'Information følger',
     aaben: true,
-    status: 'aktiv',
-    billede: ''
+    status: 'aktiv'
   },
   {
     id: 'e27-08',
@@ -220,12 +253,16 @@ const ARR_2027 = [
     sted: 'Marbæk Golfklub, Esbjerg',
     type: 'Golfrejse',
     besk: 'Todages golftur til Marbæk Golfklub ved Esbjerg — links-golf med Vesterhavet som kulisse.',
+    salgstekst: 'Marbæk er Danmarks svar på de store links-baner — sanddyner, klitter og Vesterhavet som spektakulær kulisse. En rå og autentisk golfoplevelse med udsigt til hav og himmel. To dage du sent glemmer, med godt kammeratskab og uforglemmelig natur.',
+    billede: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/95/Marbaek_Golf_Club.jpg/1280px-Marbaek_Golf_Club.jpg',
+    eksterneLinks: [
+      { tekst: 'Marbæk Golfklub', url: 'https://www.marbaekgolf.dk' }
+    ],
     maks: null,
     frist: null,
     pris: 'Information følger',
     aaben: true,
-    status: 'aktiv',
-    billede: ''
+    status: 'aktiv'
   },
   {
     id: 'e27-09',
@@ -235,12 +272,16 @@ const ARR_2027 = [
     sted: 'Lyngbygaard Golf',
     type: 'Mesterskab',
     besk: 'Erhvervsklubbens eget mesterskab afholdes på hjemmebanen Lyngbygaard Golf. Hvem løfter trofæet i 2027?',
+    salgstekst: 'Hvem er Erhvervsklubbens bedste golfer i 2027? Mød konkurrencen på hjemmebanen og kæmp om ærens trofæ. EK-Mesterskaberne er årets sportslige højdepunkt — seriøs konkurrence i festlig stemning på den smukke Lyngbygaard-bane.',
+    billede: 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f7/Lyngbygaard_Golf_aerial.jpg/1280px-Lyngbygaard_Golf_aerial.jpg',
+    eksterneLinks: [
+      { tekst: 'Lyngbygaard Golf', url: 'https://www.lyngbygaard.dk' }
+    ],
     maks: null,
     frist: null,
     pris: 'Information følger',
     aaben: true,
-    status: 'aktiv',
-    billede: ''
+    status: 'aktiv'
   },
   {
     id: 'e27-10',
@@ -250,12 +291,14 @@ const ARR_2027 = [
     sted: 'Information følger',
     type: 'Socialt arrangement',
     besk: 'Årets afsluttende julefrokost for Lyngbygaard Erhvervsklub. En hyggelig og festlig aften der markerer årets afslutning.',
+    salgstekst: 'Afslut sæsonen med stil. Julefrokosten samler erhvervsklubbens medlemmer til årets store hyggelige sammenkomst — god mad, gode vine og varme stemninger. En aften der sætter punktum for et fantastisk 2027.',
+    billede: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Danish_julefrokost.jpg/1280px-Danish_julefrokost.jpg',
+    eksterneLinks: [],
     maks: null,
     frist: null,
     pris: 'Information følger',
     aaben: true,
-    status: 'aktiv',
-    billede: ''
+    status: 'aktiv'
   }
 ];
 
@@ -346,8 +389,16 @@ function naestArr() {
 
 function hentAktiveArr() {
   const backend = DB.get('ek_arr_backend');
-  if (backend && Array.isArray(backend) && backend.length) return backend;
-  return ARR_2027.filter(a => a.status === 'aktiv');
+  const base = (backend && Array.isArray(backend) && backend.length)
+    ? backend
+    : ARR_2027.filter(a => a.status === 'aktiv');
+  // Merge promo-overlay (billede, salgstekst, eksterneLinks redigeret via admin)
+  const overlay = DB.get('ek_arr_promo') || {};
+  if (!Object.keys(overlay).length) return base;
+  return base.map(a => {
+    if (!overlay[a.id]) return a;
+    return { ...a, ...overlay[a.id] };
+  });
 }
 
 function hentTilmeldinger() {
@@ -771,6 +822,8 @@ function pgKalender(params = {}) {
     </div>
 
     <div class="tour-arr-detalje" id="tour-det-${a.id}" style="display:none">
+      ${a.billede ? `<div class="tour-det-billede"><img src="${a.billede}" alt="${esc(a.titel)}" loading="lazy" onerror="this.parentNode.style.display='none'"></div>` : ''}
+      ${a.salgstekst ? `<p class="tour-det-salgstekst">${esc(a.salgstekst)}</p>` : ''}
       <p class="tour-det-besk">${esc(a.besk)}</p>
       <div class="tour-det-meta">
         ${a.tid && a.tid !== 'Information følger' ? `<span class="tour-det-item"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>${esc(a.tid)}</span>` : ''}
@@ -798,6 +851,9 @@ function pgKalender(params = {}) {
           Kalender
         </button>
       </div>
+      ${a.eksterneLinks && a.eksterneLinks.length ? `<div class="tour-det-ext-links">${a.eksterneLinks.map(l=>`<a class="tour-det-ext-link" href="${l.url}" target="_blank" rel="noopener" onclick="event.stopPropagation()">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        ${l.tekst}</a>`).join('')}</div>` : ''}
 
       <div id="afmeld-dialog-${a.id}" class="afmeld-dialog" style="display:none">
         <p>Bekræft afmelding fra <strong>${esc(a.titel)}</strong>?</p>
@@ -1629,21 +1685,159 @@ function adArr() {
   return `
 <div class="ad-sek">
   <h3 class="ad-sek-h">Arrangementer 2027</h3>
-  <p class="muted mb1">Arrangementer hentes automatisk fra Google Sheets. Redigér direkte i arket via Apps Script.</p>
+  <p class="muted mb1">Klik på et arrangement for at redigere motivationsbillede, salgstekst og eksterne links.</p>
   <div class="arr-liste-admin">
     ${arr.map(a=>`
-    <div class="arr-kort-admin">
+    <div class="arr-kort-admin" onclick="adArrTogglePromo('${esc(a.id)}')">
       <div class="aka-dato">${datoKort(a.dato)}</div>
       <div class="aka-info">
         <strong>${esc(a.titel)}</strong>
-        <span class="muted">${esc(a.type)} · Maks ${a.maks}</span>
+        <span class="muted">${esc(a.type)}</span>
+        ${a.billede ? `<span class="aka-billede-ok">📷 Billede</span>` : `<span class="muted aka-billede-ok">📷 Intet billede</span>`}
       </div>
-      <span class="aka-status ${a.status==='aflyst'?'aflyst':''}">${esc(a.status)}</span>
+      <svg style="flex-shrink:0;opacity:.5" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+    </div>
+    <div class="arr-promo-panel" id="arr-promo-${esc(a.id)}" style="display:none">
+      ${adArrPromoForm(a)}
     </div>`).join('')}
   </div>
-  <button class="knap-sek sm mt1" onclick="syncArrFraBackend()">Hent fra Google Sheets</button>
+  <div style="display:flex;gap:.75rem;flex-wrap:wrap;margin-top:1rem">
+    <button class="knap-sek sm" onclick="syncArrFraBackend()">Hent fra Google Sheets</button>
+    <button class="knap-sek sm" onclick="adArrForhaandsvis()">Forhåndsvis pop-up</button>
+  </div>
   <div id="arr-sync-status" class="form-status mt1" style="display:none"></div>
 </div>`;
+}
+
+function adArrPromoForm(a) {
+  const linksJson = JSON.stringify(a.eksterneLinks || []).replace(/"/g,'&quot;');
+  return `
+<div class="arr-promo-form">
+  <div class="form-row">
+    <label>Motivationsbillede (URL)</label>
+    <input type="url" class="input-felt" id="promo-billede-${esc(a.id)}"
+      placeholder="https://..." value="${esc(a.billede||'')}">
+    <small class="muted">Brug Wikimedia Commons eller andet frit licenseret billede. Indsæt direkte URL.</small>
+  </div>
+  <div class="form-row">
+    <label>Salgstekst</label>
+    <textarea class="input-felt" id="promo-salgstekst-${esc(a.id)}" rows="3"
+      placeholder="Kort, engagerende beskrivelse der sælger arrangementet…">${esc(a.salgstekst||'')}</textarea>
+  </div>
+  <div class="form-row">
+    <label>Eksterne links</label>
+    <div id="promo-links-liste-${esc(a.id)}">
+      ${(a.eksterneLinks||[]).map((l,i)=>`
+      <div class="promo-link-rad" id="promo-linkrad-${esc(a.id)}-${i}">
+        <input type="text" class="input-felt" style="flex:1" value="${esc(l.tekst)}" placeholder="Knaptekst" id="promo-linktekst-${esc(a.id)}-${i}">
+        <input type="url" class="input-felt" style="flex:2" value="${esc(l.url)}" placeholder="https://..." id="promo-linkurl-${esc(a.id)}-${i}">
+        <button class="knap-sek sm" type="button" onclick="fjernPromoLink('${esc(a.id)}',${i})">×</button>
+      </div>`).join('')}
+    </div>
+    <button class="knap-sek sm" type="button" onclick="tilfoejPromoLink('${esc(a.id)}')">+ Tilføj link</button>
+  </div>
+  <div style="display:flex;gap:.75rem;flex-wrap:wrap;margin-top:1rem">
+    <button class="knap-p sm" type="button" onclick="gemArrPromo('${esc(a.id)}')">Gem ændringer</button>
+    <button class="knap-sek sm" type="button" onclick="adArrForhaandsvisArr('${esc(a.id)}')">Forhåndsvis</button>
+  </div>
+  <div id="promo-status-${esc(a.id)}" class="form-status mt1" style="display:none"></div>
+</div>`;
+}
+
+function adArrTogglePromo(id) {
+  const panel = document.getElementById('arr-promo-' + id);
+  if (!panel) return;
+  const åben = panel.style.display !== 'none';
+  document.querySelectorAll('.arr-promo-panel').forEach(p => { p.style.display = 'none'; });
+  if (!åben) {
+    panel.style.display = 'block';
+    panel.scrollIntoView({ behavior:'smooth', block:'nearest' });
+  }
+}
+
+function tilfoejPromoLink(arrId) {
+  const container = document.getElementById('promo-links-liste-' + arrId);
+  if (!container) return;
+  const i = container.querySelectorAll('.promo-link-rad').length;
+  const div = document.createElement('div');
+  div.className = 'promo-link-rad';
+  div.id = `promo-linkrad-${arrId}-${i}`;
+  div.innerHTML = `
+    <input type="text" class="input-felt" style="flex:1" placeholder="Knaptekst" id="promo-linktekst-${arrId}-${i}">
+    <input type="url" class="input-felt" style="flex:2" placeholder="https://..." id="promo-linkurl-${arrId}-${i}">
+    <button class="knap-sek sm" type="button" onclick="fjernPromoLink('${arrId}',${i})">×</button>`;
+  container.appendChild(div);
+}
+
+function fjernPromoLink(arrId, idx) {
+  const rad = document.getElementById(`promo-linkrad-${arrId}-${idx}`);
+  if (rad) rad.remove();
+}
+
+function gemArrPromo(arrId) {
+  // Hent værdier fra formularen
+  const billedeEl = document.getElementById('promo-billede-' + arrId);
+  const salgstekstEl = document.getElementById('promo-salgstekst-' + arrId);
+  const statusEl = document.getElementById('promo-status-' + arrId);
+
+  const nytBillede = billedeEl ? billedeEl.value.trim() : '';
+  const nySalgstekst = salgstekstEl ? salgstekstEl.value.trim() : '';
+
+  // Saml links
+  const linksContainer = document.getElementById('promo-links-liste-' + arrId);
+  const nyeLinks = [];
+  if (linksContainer) {
+    linksContainer.querySelectorAll('.promo-link-rad').forEach(rad => {
+      const inputs = rad.querySelectorAll('input');
+      if (inputs.length >= 2) {
+        const tekst = inputs[0].value.trim();
+        const url = inputs[1].value.trim();
+        if (tekst && url) nyeLinks.push({ tekst, url });
+      }
+    });
+  }
+
+  // Opdatér i DB-overlay
+  let promoOverlay = DB.get('ek_arr_promo') || {};
+  promoOverlay[arrId] = {
+    billede: nytBillede,
+    salgstekst: nySalgstekst,
+    eksterneLinks: nyeLinks
+  };
+  DB.set('ek_arr_promo', promoOverlay);
+
+  if (statusEl) {
+    statusEl.style.display = 'block';
+    statusEl.className = 'form-status ok';
+    statusEl.textContent = 'Gemt ✓ — ændringer vises straks på forsiden, i kalender og pop-up.';
+    setTimeout(() => { statusEl.style.display = 'none'; }, 3500);
+  }
+}
+
+function adArrForhaandsvis() {
+  // Forhåndsvis popup med næste arrangement
+  _popupVist = false;
+  initPopup();
+}
+
+function adArrForhaandsvisArr(arrId) {
+  // Forhåndsvis popup for specifikt arrangement
+  const arr = hentAktiveArr();
+  const a = arr.find(x => x.id === arrId);
+  if (!a) return;
+  _popupVist = false;
+  _visPopup({
+    eyebrow:      'Forhåndsvisning — ' + a.type,
+    titel:        a.titel,
+    salgstekst:   a.salgstekst || '',
+    dateTekst:    _datoKort(a.dato),
+    arrId:        a.id,
+    billede:      a.billede || '',
+    eksterneLinks: a.eksterneLinks || [],
+    noegle:       '__forhåndsvis__',
+    visEnGang:    false
+  }, 0);
+  _popupVist = false; // tillad genvisning
 }
 
 async function syncArrFraBackend() {
@@ -2284,14 +2478,17 @@ async function initPopup() {
       if (visEnGang && DB.get(noegle)) return;
       const ledige = naest.maks ? Math.max(0, parseInt(naest.maks) - (parseInt(naest.tilmeldte)||0)) : null;
       _visPopup({
-        eyebrow:   'Næste arrangement',
-        titel:     naest.titel,
-        tekst:     naest.beskrivelse || '',
-        dateTekst: _datoKort(naest.dato),
-        pladser:   ledige,
-        maks:      parseInt(naest.maks) || 0,
-        arrId:     naest.id,
-        tilmeldUrl: '#tilmelding/' + naest.id,
+        eyebrow:      'Næste arrangement',
+        titel:        naest.titel,
+        tekst:        naest.beskrivelse || '',
+        salgstekst:   naest.salgstekst || '',
+        dateTekst:    _datoKort(naest.dato),
+        pladser:      ledige,
+        maks:         parseInt(naest.maks) || 0,
+        arrId:        naest.id,
+        billede:      naest.billede || '',
+        eksterneLinks: naest.eksterneLinks || [],
+        tilmeldUrl:   '#tilmelding/' + naest.id,
         noegle,
         visEnGang
       }, cfg?.forsinkelse ?? 3);
@@ -2311,7 +2508,7 @@ function _visPopup(data, forsinkelsesSek) {
   const indhold = document.getElementById('ek-popup-indhold');
   if (!indhold) return;
 
-  // Opbyg indhold
+  // Pladser badge
   let pladserHtml = '';
   if (data.pladser !== undefined && data.maks) {
     const pct = (data.maks - data.pladser) / data.maks;
@@ -2319,20 +2516,61 @@ function _visPopup(data, forsinkelsesSek) {
     const tekst = data.pladser === 0 ? 'Fuldt booket' : data.pladser + ' ledige pladser';
     pladserHtml = `<div class="ek-popup-pladser pladser-badge ${cls}">${tekst}</div>`;
   }
+
+  // Billede (fra arrangement-data eller admin-billede)
+  const billedeUrl = data.billede || '';
+  const billedeHtml = billedeUrl
+    ? `<div class="ek-popup-billede-wrap"><img src="${billedeUrl}" alt="${data.titel || ''}" loading="lazy" onerror="this.parentNode.style.display='none'"></div>`
+    : '';
+
+  // Salgstekst eller beskrivelse
+  const salgsTekst = data.salgstekst || data.tekst || '';
+
+  // Guldbølge SVG
+  const bølgeHtml = `<svg class="ek-popup-wave" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0,20 C60,35 140,5 200,20 C260,35 340,5 400,20 L400,40 L0,40 Z" fill="url(#popup-wave-grad)"/>
+    <defs><linearGradient id="popup-wave-grad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="rgba(184,151,58,0)"/>
+      <stop offset="50%" stop-color="rgba(212,176,90,0.22)"/>
+      <stop offset="100%" stop-color="rgba(184,151,58,0)"/>
+    </linearGradient></defs>
+  </svg>`;
+
+  // CTA-knap — gylden primærknap
   let ctaHtml = '';
   if (data.arrId) {
-    ctaHtml = `<button class="ek-popup-cta" onclick="lukPopup(false);navTil('tilmelding',{id:'${data.arrId}'})">Tilmeld dig nu</button>`;
+    ctaHtml = `<button class="ek-popup-cta-btn" onclick="lukPopup(false);navTil('tilmelding',{id:'${data.arrId}'})">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+      Tilmeld dig nu
+    </button>`;
   } else if (data.linkUrl) {
-    ctaHtml = `<a class="ek-popup-cta" href="${data.linkUrl}" target="_blank" rel="noopener">${data.linkTekst || 'Læs mere'}</a>`;
+    ctaHtml = `<a class="ek-popup-cta-btn" href="${data.linkUrl}" target="_blank" rel="noopener">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+      ${data.linkTekst || 'Læs mere'}
+    </a>`;
+  }
+
+  // Eksterne links (fra arrangement-data)
+  let eksterneLinksHtml = '';
+  if (data.eksterneLinks && data.eksterneLinks.length) {
+    eksterneLinksHtml = `<div class="ek-popup-ext-links">` +
+      data.eksterneLinks.map(l => `<a class="ek-popup-ext-link" href="${l.url}" target="_blank" rel="noopener">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        ${l.tekst}
+      </a>`).join('') +
+    `</div>`;
   }
 
   indhold.innerHTML = `
+    ${billedeHtml}
     <div class="ek-popup-eyebrow">${data.eyebrow || ''}</div>
     <div class="ek-popup-titre">${data.titel || ''}</div>
     ${data.dateTekst ? `<div class="ek-popup-dato">${data.dateTekst}</div>` : ''}
-    ${data.tekst ? `<p style="font-size:.88rem;color:rgba(245,240,230,.75);margin:.5rem 0 .75rem">${data.tekst}</p>` : ''}
+    ${salgsTekst ? `<p class="ek-popup-salgstekst">${salgsTekst}</p>` : ''}
     ${pladserHtml}
-    ${ctaHtml}`;
+    <div class="ek-popup-cta">${ctaHtml}</div>
+    ${eksterneLinksHtml}
+    ${bølgeHtml}`;
 
   // Husk-nøgle i checkbox
   const cb = document.getElementById('ek-popup-skjul-cb');
