@@ -1,5 +1,5 @@
 /* ================================================================
-   Lyngbygaard Erhvervsklub — Service Worker v9.4.3
+   Lyngbygaard Erhvervsklub — Service Worker v9.4.4
 
    VERSIONSSTYRING:
    Skift CACHE_VERSION ved hver GitHub-upload.
@@ -11,7 +11,7 @@
    · Offline fallback → cached index.html
    ================================================================ */
 
-const CACHE_VERSION = 'lyg-erhverv-v9.4.3';
+const CACHE_VERSION = 'lyg-erhverv-v9.4.4';
 const BASE          = self.registration.scope;
 
 const PRECACHE_URLS = [
