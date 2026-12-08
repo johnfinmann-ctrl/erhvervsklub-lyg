@@ -3901,3 +3901,112 @@ a.ugens-virk-kort:hover {
     overflow: hidden;
   }
 }
+
+/* ================================================================
+   v9.5.2 — EK Golf: kommende golfarrangementer mini-liste
+   ================================================================ */
+.arr-mini-liste {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  margin-top: .75rem;
+}
+
+.arr-mini-kort {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: .75rem;
+  align-items: center;
+  background: rgba(13,43,26,.4);
+  border: 1px solid rgba(184,151,58,.2);
+  border-radius: 8px;
+  padding: .75rem 1rem;
+  cursor: pointer;
+  transition: background .2s, border-color .2s;
+}
+
+.arr-mini-kort:hover {
+  background: rgba(13,43,26,.6);
+  border-color: rgba(184,151,58,.4);
+}
+
+.arr-mini-dato {
+  font-size: .78rem;
+  font-weight: 600;
+  color: var(--g);
+  white-space: nowrap;
+  min-width: 70px;
+}
+
+.arr-mini-info {
+  display: flex;
+  flex-direction: column;
+  gap: .2rem;
+}
+
+.arr-mini-info strong {
+  font-size: .88rem;
+  color: var(--cr);
+}
+
+.arr-mini-sted {
+  font-size: .75rem;
+  opacity: .7;
+  color: var(--cr);
+}
+
+.arr-mini-status {
+  font-size: .72rem;
+  font-weight: 600;
+  padding: .2rem .5rem;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+
+.arr-mini-status.ledigt {
+  background: rgba(34,197,94,.15);
+  color: #4ade80;
+  border: 1px solid rgba(34,197,94,.3);
+}
+
+.arr-mini-status.fuldt {
+  background: rgba(239,68,68,.12);
+  color: #f87171;
+  border: 1px solid rgba(239,68,68,.25);
+}
+
+.ingen-arr-tekst {
+  font-size: .85rem;
+  opacity: .7;
+  color: var(--cr);
+  margin: .5rem 0;
+}
+
+.tekst-link {
+  background: none;
+  border: none;
+  color: var(--g);
+  cursor: pointer;
+  text-decoration: underline;
+  font-size: inherit;
+  padding: 0;
+}
+
+.tekst-link:hover {
+  opacity: .8;
+}
+
+/* ── Spinner til golfarrangementer ────────────────────────────── */
+.spinner {
+  width: 24px;
+  height: 24px;
+  border: 2px solid rgba(184,151,58,.3);
+  border-top-color: var(--g);
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+  margin: .5rem auto;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}

@@ -1,182 +1,231 @@
 /**
- * LYNGBYGAARD ERHVERVSKLUB — Google Apps Script Backend v9.2.0
+ * LYNGBYGAARD ERHVERVSKLUB — Google Apps Script v9.5.1
+ * ═══════════════════════════════════════════════════════════════
  *
- * OPSÆTNING:
- * 1. Opret nyt Apps Script-projekt: script.google.com
- * 2. Indsæt al kode her
- * 3. Sæt Script Properties (Projekt-indstillinger → Script Properties):
- *      REQUEST_TOKEN      = <vælg en lang tilfældig streng>
- *      BREVO_API_KEY      = <din Brevo API-nøgle>
- *      ADMIN_EMAILS       = admin1@firma.dk,admin2@firma.dk
- *      SHEET_ID           = <ID på dit Google Sheets-dokument>
- *      PUSH_WORKER_URL    = <din CF Worker URL, f.eks. https://lyg-push.sub.workers.dev>
- *      PUSH_WORKER_SECRET = <hemmeligt token du sætter i CF Worker>
- *      APP_URL            = https://johnfinmann-ctrl.github.io/erhvervsklub-lyg/
- *      BREVO_SENDER_EMAIL = info@lyg.dk
- *      BREVO_SENDER_NAVN  = LYG Erhvervsklub
- * 4. Deploy som Web App: "Kør som: Mig" / "Adgang: Alle"
- * 5. Kopiér Web App URL til CONFIG.scriptUrl i app.js
+ * CHANGELOG:
+ *   v9.5.1 — Drift og integration
+ *            + adminEksportDeltagere: CSV-download af deltagerliste pr. arrangement
+ *            + adminPrintDeltagere: HTML-tabel til print/eksport
+ *            + Registreret i doPost og adminHandlinger
+ *   v9.4.2 — Komplet integration & drift
+ *            + Ark: Venteliste, Afmeldinger, Informationsbjælke, Indstillinger
+ *            + Arrangement CRUD fra admin (adminGemArr, adminOpdaterArr, adminAflysArr)
+ *            + 14-dages og 1-dag-før-arrangement påmindelser
+ *            + Smart push: springer registrerede over ved frist-påmindelser
+ *            + GDPR sletning (adminSletPersonoplysninger)
+ *            + Medlemsvirksomheder i Sheets
+ *            + Informationsbjælke fra Sheets
+ *   v9.2.0 — Grundlæggende tilmelding, afmelding, venteliste, push, email
  *
- * ARKBLAD-STRUKTUR i Google Sheets (opret dem selv, brug PRÆCIS disse navne):
- *   Arrangementer   : id | titel | dato | tid | sted | beskrivelse | maks | tilmeldfrist | status
- *   Tilmeldinger    : id | arrId | navn | virksomhed | email | tlf | antal | kommentar | dato | status | afmeldToken
- *   Nyheder         : id | titel | tekst | dato | aktiv
- *   PushAbonnenter  : endpoint | p256dh | auth | email | dato
- *   EmailHistorik   : id | dato | emne | kanal | modtagere | type
- *   KonfigPopup     : noegle | vaerdi   (én række per nøgle)
+ * OPSÆTNING (Script Properties — Projektet → Indstillinger → Scriptegenskaber):
+ *   BREVO_API_KEY      = <din Brevo API-nøgle>
+ *   ADMIN_EMAILS       = admin@lyg.dk,admin2@lyg.dk   (kommasepareret)
+ *   SHEET_ID           = <Google Sheets ID>
+ *   PUSH_WORKER_URL    = <Cloudflare Worker URL>
+ *   PUSH_WORKER_SECRET = <hemmeligt token>
+ *   APP_URL            = https://johnfinmann-ctrl.github.io/erhvervsklub-lyg/
+ *   BREVO_SENDER_EMAIL = info@lyg.dk
+ *   BREVO_SENDER_NAVN  = LYG Erhvervsklub
  *
- * SIKKERHED:
- * · REQUEST_TOKEN valideres på ALLE kald
- * · Admin-token valideres på ALLE admin-kald
- * · LockService forhindrer overbooking
- * · Afmeldingslinks er token-baserede (uforudsigelige UUID'er)
- * · Brevo API-nøgle er ALDRIG i klientkoden
+ * ARK I GOOGLE SHEETS (opret disse præcis med disse navne):
+ *   Arrangementer · Tilmeldinger · Afmeldinger · Venteliste
+ *   Medlemsvirksomheder · Pop-up · Informationsbjælke
+ *   Indstillinger · Udsendelseshistorik
+ *
+ * TIDSSTYRET TRIGGER (én gang pr. dag — kl. 08:00):
+ *   Triggers → Tilføj trigger → sendPaamindelser → Time-based → Day timer → 8am-9am
+ * ═══════════════════════════════════════════════════════════════
  */
 
-'use strict';
-
 /* ================================================================
-   KONSTANTER
+   KONSTANTER & KONFIGURATION
    ================================================================ */
+
 const PROP = PropertiesService.getScriptProperties();
 
-function cfg(noegle) {
-  const v = PROP.getProperty(noegle);
-  if (!v) throw new Error('Manglende Script Property: ' + noegle);
-  return v;
-}
-function cfgOpt(noegle, standard) {
-  return PROP.getProperty(noegle) || standard || '';
-}
+function cfg(key) { return (PROP.getProperty(key) || '').trim(); }
+
+const ADMIN_TOKEN_TTL = 8 * 3600 * 1000; // 8 timer
+let _adminTokens = {};  // in-memory cache: { token: { email, exp } }
 
 /* ================================================================
-   WEB APP ENTRY POINTS
+   HTTP ROUTER
    ================================================================ */
 
 function doPost(e) {
-  const headers = {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
-    'Content-Type': 'application/json'
-  };
   try {
-    const data = JSON.parse(e.postData.contents);
+    const body = JSON.parse(e.postData.contents);
+    const handling = body.handling;
+    const params   = body;
 
-    // Token-validering
-    if (data.token !== cfg('REQUEST_TOKEN')) {
-      return svar({ ok: false, fejl: 'Ugyldig token' }, headers);
+    // Admin-handlinger kræver token
+    const adminHandlinger = [
+      'adminHentAlt','adminManuelTilmeld','adminAfmeld','adminSletPersonoplysninger',
+      'adminGemPopupKonfig','adminGemBjaelkeKonfig','adminSendPush','adminSendTestBesked',
+      'adminSendManuelBesked','adminHentEmailHistorik','adminGemArr','adminOpdaterArr',
+      'adminAflysArr','adminGenaktiverArr','adminHentMedlemsvirksomheder',
+      'adminGemMedlemsvirksomhed','adminSletMedlemsvirksomhed',
+      'adminGemIndstillinger','adminHentIndstillinger',
+      'adminEksportDeltagere','adminPrintDeltagere',
+    ];
+
+    if (adminHandlinger.includes(handling)) {
+      const authResult = validerAdminToken(params.adminToken);
+      if (!authResult.ok) return jsonSvar({ ok: false, fejl: 'Ikke autoriseret' });
     }
 
-    const action = data.action || '';
-
-    // Åbne endepunkter (kræver kun REQUEST_TOKEN)
-    if (action === 'tilmeld')                return svar(tilmeld(data), headers);
-    if (action === 'afmeld')                 return svar(afmeld(data), headers);
-    if (action === 'getMineArr')             return svar(getMineArr(data), headers);
-    if (action === 'getPopupKonfig')         return svar(getPopupKonfig(), headers);
-    if (action === 'getPladsstatus')         return svar(getPladsstatus(data), headers);
-    if (action === 'registrerPushSubscription') return svar(registrerPushSubscription(data), headers);
-    if (action === 'afmeldPushSubscription')   return svar(afmeldPushSubscription(data), headers);
-    if (action === 'getVapidPublicKey')      return svar(getVapidPublicKey(), headers);
-    if (action === 'kontaktHenvendelse')     return svar(kontaktHenvendelse(data), headers);
-
-    // Admin-endepunkter (kræver adminToken)
-    if (action === 'adminLogin')             return svar(adminLogin(data), headers);
-    if (!validerAdmin(data.adminToken))      return svar({ ok: false, fejl: 'Ikke autoriseret' }, headers);
-
-    if (action === 'adminHentAlt')           return svar(adminHentAlt(), headers);
-    if (action === 'adminHentArr')           return svar(adminHentArr(), headers);
-    if (action === 'adminManuelTilmeld')     return svar(adminManuelTilmeld(data), headers);
-    if (action === 'adminAfmeld')            return svar(adminAfmeld(data), headers);
-    if (action === 'adminGemPopupKonfig')    return svar(adminGemPopupKonfig(data), headers);
-    if (action === 'adminGemBjaelkeKonfig')  return svar(adminGemBjaelkeKonfig(data), headers);
-    if (action === 'adminHentPopupKonfig')   return svar(adminHentPopupKonfig(), headers);
-    if (action === 'adminSendManuelBesked')  return svar(adminSendManuelBesked(data), headers);
-    if (action === 'adminSendTestBesked')    return svar(adminSendTestBesked(data), headers);
-    if (action === 'adminHentEmailHistorik') return svar(adminHentEmailHistorik(), headers);
-    if (action === 'adminHentPushAbonnenter') return svar(adminHentPushAbonnenter(), headers);
-    if (action === 'adminHentPushStatus')    return svar(adminHentPushStatus(), headers);
-    if (action === 'adminSendPush')          return svar(adminSendPush(data), headers);
-    if (action === 'adminOpretNyhed')        return svar(adminOpretNyhed(data), headers);
-    if (action === 'adminSletNyhed')         return svar(adminSletNyhed(data), headers);
-    if (action === 'adminHentPaamindPreview') return svar(adminHentPaamindPreview(data), headers);
-
-    return svar({ ok: false, fejl: 'Ukendt action: ' + action }, headers);
-  } catch(err) {
-    return svar({ ok: false, fejl: 'Intern fejl: ' + err.message }, headers);
+    switch (handling) {
+      case 'tilmeld':               return jsonSvar(tilmeld(params));
+      case 'afmeld':                return jsonSvar(afmeld(params));
+      case 'afmeldMedToken':        return jsonSvar(afmeldMedToken(params));
+      case 'registrerPush':         return jsonSvar(registrerPushSubscription(params));
+      case 'afmeldPush':            return jsonSvar(afmeldPushSubscription(params));
+      case 'adminHentAlt':          return jsonSvar(adminHentAlt(params));
+      case 'adminManuelTilmeld':    return jsonSvar(adminManuelTilmeld(params));
+      case 'adminAfmeld':           return jsonSvar(adminAfmeld(params));
+      case 'adminSletPersonoplysninger': return jsonSvar(adminSletPersonoplysninger(params));
+      case 'adminGemArr':           return jsonSvar(adminGemArr(params));
+      case 'adminOpdaterArr':       return jsonSvar(adminOpdaterArr(params));
+      case 'adminAflysArr':         return jsonSvar(adminAflysArr(params));
+      case 'adminGenaktiverArr':    return jsonSvar(adminGenaktiverArr(params));
+      case 'adminGemPopupKonfig':   return jsonSvar(adminGemPopupKonfig(params));
+      case 'adminGemBjaelkeKonfig': return jsonSvar(adminGemBjaelkeKonfig(params));
+      case 'adminSendPush':         return jsonSvar(adminSendPush(params));
+      case 'adminSendTestBesked':   return jsonSvar(adminSendTestBesked(params));
+      case 'adminSendManuelBesked': return jsonSvar(adminSendManuelBesked(params));
+      case 'adminHentEmailHistorik': return jsonSvar(adminHentEmailHistorik(params));
+      case 'adminHentMedlemsvirksomheder': return jsonSvar(adminHentMedlemsvirksomheder(params));
+      case 'adminGemMedlemsvirksomhed':    return jsonSvar(adminGemMedlemsvirksomhed(params));
+      case 'adminSletMedlemsvirksomhed':   return jsonSvar(adminSletMedlemsvirksomhed(params));
+      case 'adminGemIndstillinger':  return jsonSvar(adminGemIndstillinger(params));
+      case 'adminHentIndstillinger': return jsonSvar(adminHentIndstillinger(params));
+      case 'adminEksportDeltagere':  return adminEksportDeltagere(params);
+      case 'adminPrintDeltagere':    return jsonSvar(adminPrintDeltagere(params));
+      default:
+        return jsonSvar({ ok: false, fejl: 'Ukendt handling: ' + handling });
+    }
+  } catch (err) {
+    console.error('doPost fejl:', err);
+    return jsonSvar({ ok: false, fejl: 'Serverfejl: ' + err.message });
   }
 }
 
 function doGet(e) {
-  const headers = {
-    'Access-Control-Allow-Origin': '*',
-    'Content-Type': 'application/json'
-  };
-  try {
-    const params = e.parameter || {};
-    if (params.token !== cfgOpt('REQUEST_TOKEN')) {
-      return svar({ ok: false, fejl: 'Ugyldig token' }, headers);
-    }
-    const action = params.action || '';
-    if (action === 'getArrangementer') return svar(getArrangementer(), headers);
-    if (action === 'getPopupKonfig')   return svar(getPopupKonfig(), headers);
-    if (action === 'getPladsstatus')   return svar(getPladsstatus(params), headers);
-    if (action === 'getVapidPublicKey') return svar(getVapidPublicKey(), headers);
-    return svar({ ok: false, fejl: 'Ukendt GET-action' }, headers);
-  } catch(err) {
-    return svar({ ok: false, fejl: err.message }, headers);
+  const handling = (e.parameter.handling || '').trim();
+  switch (handling) {
+    case 'getArrangementer':       return jsonSvar(getArrangementer());
+    case 'getPopupKonfig':         return jsonSvar(getPopupKonfig());
+    case 'getInfoBjaelke':         return jsonSvar(getInfoBjaelke());
+    case 'getPladsstatus':         return jsonSvar(getPladsstatus(e.parameter));
+    case 'getVapidPublicKey':      return jsonSvar(getVapidPublicKey());
+    case 'adminLogin':             return jsonSvar(adminLogin(e.parameter));
+    case 'getMedlemsvirksomheder': return jsonSvar(getMedlemsvirksomheder());
+    case 'adminEksportDeltagereGet':
+      // GET-variant til download via URL (kræver token i query-parameter)
+      const tokenCheck = validerAdminToken(e.parameter.adminToken || '');
+      if (!tokenCheck.ok) return jsonSvar({ ok: false, fejl: 'Ikke autoriseret' });
+      return adminEksportDeltagere(e.parameter);
+    default:
+      return jsonSvar({ ok: true, version: 'v9.5.1', service: 'LYG Erhvervsklub Apps Script' });
   }
 }
 
-function svar(obj, headers) {
+function jsonSvar(obj) {
   return ContentService
     .createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
 }
 
 /* ================================================================
-   SHEETS HJÆLPERE
+   ADMIN GODKENDELSE (Google OAuth JWT)
+   ================================================================ */
+
+function adminLogin(params) {
+  const idToken = params.idToken;
+  if (!idToken) return { ok: false, fejl: 'Mangler idToken' };
+
+  try {
+    const parts = idToken.split('.');
+    if (parts.length !== 3) return { ok: false, fejl: 'Ugyldig JWT' };
+
+    const payload = JSON.parse(Utilities.newBlob(
+      Utilities.base64DecodeWebSafe(parts[1] + '==')
+    ).getDataAsString());
+
+    const now = Math.floor(Date.now() / 1000);
+    if (payload.exp < now) return { ok: false, fejl: 'Token udløbet' };
+
+    const adminEmails = cfg('ADMIN_EMAILS').split(',').map(function(e) { return e.trim().toLowerCase(); });
+    const email = (payload.email || '').toLowerCase();
+
+    if (!adminEmails.includes(email)) {
+      return { ok: false, fejl: 'Ikke autoriseret admin-email' };
+    }
+
+    const token = uuid();
+    _adminTokens[token] = { email: email, exp: Date.now() + ADMIN_TOKEN_TTL };
+
+    return { ok: true, token: token, email: email };
+  } catch (err) {
+    return { ok: false, fejl: 'JWT-valideringsfejl: ' + err.message };
+  }
+}
+
+function validerAdminToken(token) {
+  if (!token) return { ok: false };
+  const entry = _adminTokens[token];
+  if (!entry || entry.exp < Date.now()) {
+    if (entry) delete _adminTokens[token];
+    return { ok: false };
+  }
+  return { ok: true, email: entry.email };
+}
+
+/* ================================================================
+   SHEET HJÆLPERE
    ================================================================ */
 
 function getSheet(navn) {
-  const ss = SpreadsheetApp.openById(cfg('SHEET_ID'));
-  const sh = ss.getSheetByName(navn);
-  if (!sh) throw new Error('Ark ikke fundet: ' + navn);
-  return sh;
+  const id = cfg('SHEET_ID');
+  if (!id) throw new Error('SHEET_ID ikke konfigureret');
+  const ss = SpreadsheetApp.openById(id);
+  const sheet = ss.getSheetByName(navn);
+  if (!sheet) throw new Error('Ark ikke fundet: ' + navn);
+  return sheet;
 }
 
-function rrToObj(headers, row) {
-  const obj = {};
-  headers.forEach((h, i) => { obj[h] = row[i] !== undefined ? row[i] : ''; });
-  return obj;
-}
-
-function alleRaekker(sheetNavn) {
-  const sh = getSheet(sheetNavn);
-  const data = sh.getDataRange().getValues();
+function alleRaekker(arknavn) {
+  const sheet = getSheet(arknavn);
+  const data = sheet.getDataRange().getValues();
   if (data.length < 2) return [];
-  const headers = data[0];
-  return data.slice(1).map(r => rrToObj(headers, r));
+  const headers = data[0].map(function(h) { return String(h).trim(); });
+  return data.slice(1).map(function(row) {
+    const obj = {};
+    headers.forEach(function(h, i) { obj[h] = row[i] !== undefined ? row[i] : ''; });
+    return obj;
+  });
 }
 
-function tilfoejRaekke(sheetNavn, obj) {
-  const sh = getSheet(sheetNavn);
-  const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
-  sh.appendRow(headers.map(h => obj[h] !== undefined ? obj[h] : ''));
+function tilfoejRaekke(arknavn, obj) {
+  const sheet = getSheet(arknavn);
+  const data = sheet.getDataRange().getValues();
+  const headers = data[0].map(function(h) { return String(h).trim(); });
+  const row = headers.map(function(h) { return obj[h] !== undefined ? obj[h] : ''; });
+  sheet.appendRow(row);
 }
 
-function opdaterRaekke(sheetNavn, noegleKol, noegleVal, opdateringer) {
-  const sh = getSheet(sheetNavn);
-  const data = sh.getDataRange().getValues();
-  const headers = data[0];
-  const noegleIdx = headers.indexOf(noegleKol);
-  if (noegleIdx < 0) return false;
+function opdaterRaekke(arknavn, noegleKolonne, noegleVaerdi, opdateringer) {
+  const sheet = getSheet(arknavn);
+  const data = sheet.getDataRange().getValues();
+  const headers = data[0].map(function(h) { return String(h).trim(); });
+  const keyIdx = headers.indexOf(noegleKolonne);
+  if (keyIdx === -1) throw new Error('Kolonne ikke fundet: ' + noegleKolonne);
+
   for (let i = 1; i < data.length; i++) {
-    if (String(data[i][noegleIdx]) === String(noegleVal)) {
-      Object.keys(opdateringer).forEach(h => {
-        const idx = headers.indexOf(h);
-        if (idx >= 0) sh.getRange(i + 1, idx + 1).setValue(opdateringer[h]);
+    if (String(data[i][keyIdx]) === String(noegleVaerdi)) {
+      Object.keys(opdateringer).forEach(function(k) {
+        const ci = headers.indexOf(k);
+        if (ci !== -1) sheet.getRange(i + 1, ci + 1).setValue(opdateringer[k]);
       });
       return true;
     }
@@ -184,54 +233,28 @@ function opdaterRaekke(sheetNavn, noegleKol, noegleVal, opdateringer) {
   return false;
 }
 
-function uuid() {
-  return Utilities.getUuid();
-}
-
-function isoNu() {
-  return new Date().toISOString();
-}
-
-/* ================================================================
-   ADMIN-LOGIN & -VALIDERING
-   ================================================================ */
-
-// In-memory cache af aktive admin-tokens (nulstilles ved ny deploy)
-const _adminTokens = {};
-
-function adminLogin(data) {
-  // Verificér Google ID-token
-  const credential = data.googleCredential;
-  if (!credential) return { ok: false, fejl: 'Mangler Google credential' };
-
-  try {
-    // Decode JWT payload (vi validerer aud og email)
-    const parts = credential.split('.');
-    if (parts.length < 2) throw new Error('Ugyldig credential-format');
-    const payload = JSON.parse(Utilities.newBlob(Utilities.base64Decode(parts[1])).getDataAsString());
-    const email = (payload.email || '').toLowerCase();
-
-    // Tjek e-mail er i tilladte adminEmails
-    const tilladteEmails = cfg('ADMIN_EMAILS').split(',').map(e => e.trim().toLowerCase());
-    if (!tilladteEmails.includes(email)) {
-      return { ok: false, fejl: 'Denne Google-konto er ikke autoriseret som administrator.' };
-    }
-
-    // Generer admin-token
-    const token = uuid() + uuid();
-    _adminTokens[token] = { email, navn: payload.name || email, udloeb: Date.now() + 8*60*60*1000 };
-    return { ok: true, adminToken: token, email, navn: payload.name || email };
-  } catch(err) {
-    return { ok: false, fejl: 'Login-fejl: ' + err.message };
+function findRaekke(arknavn, noegleKolonne, noegleVaerdi) {
+  const rows = alleRaekker(arknavn);
+  for (let i = 0; i < rows.length; i++) {
+    if (String(rows[i][noegleKolonne]) === String(noegleVaerdi)) return rows[i];
   }
+  return null;
 }
 
-function validerAdmin(token) {
-  if (!token) return false;
-  const t = _adminTokens[token];
-  if (!t) return false;
-  if (Date.now() > t.udloeb) { delete _adminTokens[token]; return false; }
-  return true;
+function sletRaekke(arknavn, noegleKolonne, noegleVaerdi) {
+  const sheet = getSheet(arknavn);
+  const data = sheet.getDataRange().getValues();
+  const headers = data[0].map(function(h) { return String(h).trim(); });
+  const keyIdx = headers.indexOf(noegleKolonne);
+  if (keyIdx === -1) return false;
+
+  for (let i = data.length - 1; i >= 1; i--) {
+    if (String(data[i][keyIdx]) === String(noegleVaerdi)) {
+      sheet.deleteRow(i + 1);
+      return true;
+    }
+  }
+  return false;
 }
 
 /* ================================================================
@@ -240,114 +263,235 @@ function validerAdmin(token) {
 
 function getArrangementer() {
   try {
-    const arr = alleRaekker('Arrangementer');
-    const tilm = alleRaekker('Tilmeldinger');
-    return { ok: true, arr: arr.map(a => berigArr(a, tilm)) };
-  } catch(e) { return { ok: false, fejl: e.message }; }
+    const raekker = alleRaekker('Arrangementer');
+    const aktive = raekker
+      .filter(function(r) { return r['Status'] !== 'arkiv' && r['Status'] !== 'slettet'; })
+      .map(function(r) { return berigArr(r); })
+      .filter(function(r) { return r !== null; });
+    return { ok: true, arrangementer: aktive };
+  } catch (err) {
+    return { ok: false, fejl: err.message };
+  }
 }
 
-function berigArr(a, tilm) {
-  const aktive = tilm.filter(t => t.arrId === a.id && t.status === 'aktiv');
-  const optaget = aktive.reduce((s, t) => s + (parseInt(t.antal)||1), 0);
-  return { ...a, tilmeldte: optaget };
+function berigArr(r) {
+  if (!r['ID']) return null;
+  return {
+    id:           String(r['ID']),
+    titel:        r['Titel']        || '',
+    dato:         r['Dato']         || '',
+    tid:          r['Tid']          || '',
+    sted:         r['Sted']         || '',
+    beskrivelse:  r['Beskrivelse']  || '',
+    pris:         r['Pris']         || '',
+    maks:         Number(r['Maks']) || 0,
+    tilmeldfrist: r['Tilmeldfrist'] || '',
+    billede:      r['Billede']      || '',
+    link:         r['Link']         || '',
+    linkTekst:    r['LinkTekst']    || '',
+    salgstekst:   r['Salgstekst']  || '',
+    status:       r['Status']       || 'aktiv',
+    oprettet:     r['Oprettet']     || '',
+    opdateret:    r['Opdateret']    || '',
+  };
 }
 
-function getPladsstatus(data) {
-  try {
-    const arrId = data.arrId;
-    if (!arrId) return { ok: false, fejl: 'Mangler arrId' };
-    const arr = alleRaekker('Arrangementer').find(a => a.id === arrId);
-    if (!arr) return { ok: false, fejl: 'Arrangement ikke fundet' };
-    const tilm = alleRaekker('Tilmeldinger').filter(t => t.arrId === arrId && t.status === 'aktiv');
-    const optaget = tilm.reduce((s,t) => s + (parseInt(t.antal)||1), 0);
-    const maks = parseInt(arr.maks) || 0;
-    const ledige = maks ? Math.max(0, maks - optaget) : 999;
-    return { ok: true, arrId, ledige, maks, optaget };
-  } catch(e) { return { ok: false, fejl: e.message }; }
+function getPladsstatus(params) {
+  const arrId = params.arrId;
+  if (!arrId) return { ok: false, fejl: 'Mangler arrId' };
+
+  const tilmeldinger = alleRaekker('Tilmeldinger')
+    .filter(function(r) { return String(r['ArrID']) === String(arrId) && r['Status'] === 'aktiv'; });
+  const venteliste = alleRaekker('Venteliste')
+    .filter(function(r) { return String(r['ArrID']) === String(arrId); });
+  const arr = findRaekke('Arrangementer', 'ID', arrId);
+  const maks = arr ? Number(arr['Maks']) || 0 : 0;
+
+  return {
+    ok: true,
+    arrId: arrId,
+    tilmeldt:   tilmeldinger.length,
+    maks:       maks,
+    ledig:      Math.max(0, maks - tilmeldinger.length),
+    venteliste: venteliste.length,
+  };
+}
+
+function adminGemArr(params) {
+  const arr = params.arr;
+  if (!arr || !arr.titel || !arr.dato) return { ok: false, fejl: 'Mangler titel eller dato' };
+
+  const id = 'arr_' + Date.now();
+  const nu = isoNu();
+
+  tilfoejRaekke('Arrangementer', {
+    ID:           id,
+    Titel:        arr.titel        || '',
+    Dato:         arr.dato         || '',
+    Tid:          arr.tid          || '',
+    Sted:         arr.sted         || '',
+    Beskrivelse:  arr.beskrivelse  || '',
+    Pris:         arr.pris         || '',
+    Maks:         arr.maks         || 0,
+    Tilmeldfrist: arr.tilmeldfrist || '',
+    Billede:      arr.billede      || '',
+    Link:         arr.link         || '',
+    LinkTekst:    arr.linkTekst    || '',
+    Salgstekst:   arr.salgstekst   || '',
+    Status:       'aktiv',
+    Oprettet:     nu,
+    Opdateret:    nu,
+  });
+
+  return { ok: true, id: id };
+}
+
+function adminOpdaterArr(params) {
+  const arrId = params.arrId;
+  const arr   = params.arr;
+  if (!arrId) return { ok: false, fejl: 'Mangler arrId' };
+
+  const felter = {
+    titel:        'Titel',
+    dato:         'Dato',
+    tid:          'Tid',
+    sted:         'Sted',
+    beskrivelse:  'Beskrivelse',
+    pris:         'Pris',
+    maks:         'Maks',
+    tilmeldfrist: 'Tilmeldfrist',
+    billede:      'Billede',
+    link:         'Link',
+    linkTekst:    'LinkTekst',
+    salgstekst:   'Salgstekst',
+    status:       'Status',
+  };
+
+  const opdSheet = {};
+  Object.keys(felter).forEach(function(key) {
+    if (arr[key] !== undefined) opdSheet[felter[key]] = arr[key];
+  });
+  opdSheet['Opdateret'] = isoNu();
+
+  const ok = opdaterRaekke('Arrangementer', 'ID', arrId, opdSheet);
+  return { ok: ok, fejl: ok ? undefined : 'Arrangement ikke fundet' };
+}
+
+function adminAflysArr(params) {
+  const arrId  = params.arrId;
+  const besked = params.besked;
+  if (!arrId) return { ok: false, fejl: 'Mangler arrId' };
+
+  opdaterRaekke('Arrangementer', 'ID', arrId, { Status: 'aflyst', Opdateret: isoNu() });
+
+  const tilmeldte = alleRaekker('Tilmeldinger')
+    .filter(function(r) { return String(r['ArrID']) === String(arrId) && r['Status'] === 'aktiv'; });
+  const arr = findRaekke('Arrangementer', 'ID', arrId);
+  const arrTitel = arr ? arr['Titel'] : 'arrangementet';
+
+  let sendt = 0;
+  tilmeldte.forEach(function(t) {
+    if (t['Email']) {
+      sendAflysningsmail(t['Email'], t['Navn'], arrTitel, besked || '');
+      sendt++;
+    }
+  });
+
+  return { ok: true, sendt: sendt };
+}
+
+function adminGenaktiverArr(params) {
+  const arrId = params.arrId;
+  if (!arrId) return { ok: false, fejl: 'Mangler arrId' };
+  const ok = opdaterRaekke('Arrangementer', 'ID', arrId, { Status: 'aktiv', Opdateret: isoNu() });
+  return { ok: ok, fejl: ok ? undefined : 'Arrangement ikke fundet' };
 }
 
 /* ================================================================
-   TILMELDING (med LockService mod overbooking)
+   TILMELDING
    ================================================================ */
 
-function tilmeld(data) {
+function tilmeld(params) {
+  const arrId   = params.arrId;
+  const navn    = params.navn;
+  const email   = params.email;
+  const firma   = params.firma;
+  const telefon = params.telefon;
+
+  if (!arrId || !navn || !email) return { ok: false, fejl: 'Mangler obligatoriske felter' };
+  if (!email.includes('@')) return { ok: false, fejl: 'Ugyldig email' };
+
   const lock = LockService.getScriptLock();
   try {
     lock.waitLock(10000);
-
-    const { arrId, navn, email, virk, tlf, antal, komm } = data;
-    if (!arrId || !navn || !email || !virk) return { ok: false, fejl: 'Udfyld alle påkrævede felter.' };
-
-    const antalInt = Math.max(1, Math.min(20, parseInt(antal)||1));
-    const normalEmail = email.toLowerCase().trim();
-
-    // Find arrangement
-    const arr = alleRaekker('Arrangementer').find(a => a.id === arrId);
-    if (!arr) return { ok: false, fejl: 'Arrangement ikke fundet.' };
-    if (arr.status === 'aflyst') return { ok: false, fejl: 'Dette arrangement er aflyst.' };
-
-    // Tilmeldingsfrist
-    const idag = new Date().toISOString().slice(0,10);
-    if (arr.tilmeldfrist && idag > arr.tilmeldfrist) {
-      return { ok: false, fejl: 'Tilmeldingsfristen er overskredet.' };
-    }
-
-    // Dobbelttjek — allerede tilmeldt?
-    const eksisterende = alleRaekker('Tilmeldinger')
-      .filter(t => t.arrId === arrId && t.email.toLowerCase() === normalEmail && t.status === 'aktiv');
-    if (eksisterende.length > 0) return { ok: false, fejl: 'Du er allerede tilmeldt dette arrangement.' };
-
-    // Pladstjek
-    const aktive = alleRaekker('Tilmeldinger').filter(t => t.arrId === arrId && t.status === 'aktiv');
-    const optaget = aktive.reduce((s,t) => s + (parseInt(t.antal)||1), 0);
-    const maks = parseInt(arr.maks) || 0;
-    let status = 'aktiv';
-    if (maks && (optaget + antalInt) > maks) {
-      status = 'venteliste';
-    }
-
-    const afmeldToken = uuid();
-    const tilmId = uuid();
-    const appUrl = cfgOpt('APP_URL', '');
-    const afmeldLink = appUrl + '?afmeld=' + afmeldToken;
-
-    tilfoejRaekke('Tilmeldinger', {
-      id: tilmId,
-      arrId,
-      navn: navn.trim(),
-      virksomhed: virk.trim(),
-      email: normalEmail,
-      tlf: (tlf||'').trim(),
-      antal: antalInt,
-      kommentar: (komm||'').trim(),
-      dato: isoNu(),
-      status,
-      afmeldToken
-    });
-
-    // Send bekræftelse via Brevo
-    try {
-      sendBekraeftelsesMail({ navn, email: normalEmail, arrTitel: arr.titel, arrDato: arr.dato, antal: antalInt, afmeldLink, status });
-    } catch(mailErr) {
-      // Log men fejl ikke tilmelding
-      console.error('Mail-fejl:', mailErr.message);
-    }
-
-    // Trigger venteliste-check hvis ny person er aktiv
-    if (status === 'aktiv') {
-      opdaterVenteliste(arrId);
-    }
-
-    return {
-      ok: true,
-      status,
-      besked: status === 'venteliste'
-        ? 'Du er sat på venteliste. Du vil få besked, hvis der bliver en ledig plads.'
-        : 'Tilmelding bekræftet! Tjek din e-mail.',
-      ledige: maks ? Math.max(0, maks - optaget - (status==='aktiv'?antalInt:0)) : null
-    };
   } catch(e) {
-    return { ok: false, fejl: 'Tilmelding fejlede: ' + e.message };
+    return { ok: false, fejl: 'Serveren er optaget — prøv igen om et øjeblik' };
+  }
+
+  try {
+    const eksisterende = alleRaekker('Tilmeldinger').filter(function(r) {
+      return String(r['ArrID']) === String(arrId)
+          && r['Email'].toLowerCase() === email.toLowerCase()
+          && r['Status'] === 'aktiv';
+    });
+    if (eksisterende.length > 0) return { ok: false, fejl: 'Du er allerede tilmeldt dette arrangement', kode: 'ALLEREDE_TILMELDT' };
+
+    const paaVenteliste = alleRaekker('Venteliste').filter(function(r) {
+      return String(r['ArrID']) === String(arrId)
+          && r['Email'].toLowerCase() === email.toLowerCase();
+    });
+    if (paaVenteliste.length > 0) return { ok: false, fejl: 'Du er allerede på ventelisten', kode: 'PAA_VENTELISTE' };
+
+    const aktive = alleRaekker('Tilmeldinger').filter(function(r) {
+      return String(r['ArrID']) === String(arrId) && r['Status'] === 'aktiv';
+    });
+    const arr = findRaekke('Arrangementer', 'ID', arrId);
+    if (!arr) return { ok: false, fejl: 'Arrangement ikke fundet' };
+    if (arr['Status'] === 'aflyst') return { ok: false, fejl: 'Arrangementet er aflyst' };
+
+    const maks = Number(arr['Maks']) || 0;
+    const pladsTilgaengelig = maks === 0 || aktive.length < maks;
+    const id = uuid();
+    const afmeldToken = uuid();
+    const nu = isoNu();
+
+    if (pladsTilgaengelig) {
+      tilfoejRaekke('Tilmeldinger', {
+        ID:          id,
+        ArrID:       arrId,
+        ArrTitel:    arr['Titel'] || '',
+        Navn:        navn,
+        Email:       email,
+        Firma:       firma   || '',
+        Telefon:     telefon || '',
+        Status:      'aktiv',
+        AfmeldToken: afmeldToken,
+        Tilmeldt:    nu,
+        Opdateret:   nu,
+      });
+      sendBekraeftelsesMail(email, navn, arr, afmeldToken);
+      logEmail(arrId, email, 'bekraeftelse');
+      return { ok: true, status: 'tilmeldt', id: id, afmeldToken: afmeldToken };
+    } else {
+      const ventelisteRaekker = alleRaekker('Venteliste').filter(function(r) {
+        return String(r['ArrID']) === String(arrId);
+      });
+      const plads = ventelisteRaekker.length + 1;
+      tilfoejRaekke('Venteliste', {
+        ID:       uuid(),
+        ArrID:    arrId,
+        ArrTitel: arr['Titel'] || '',
+        Navn:     navn,
+        Email:    email,
+        Firma:    firma   || '',
+        Telefon:  telefon || '',
+        PladsNr:  plads,
+        Tilfojet: nu,
+      });
+      sendVentelisteMail(email, navn, arr, plads);
+      logEmail(arrId, email, 'venteliste');
+      return { ok: true, status: 'venteliste', plads: plads };
+    }
   } finally {
     lock.releaseLock();
   }
@@ -357,550 +501,991 @@ function tilmeld(data) {
    AFMELDING
    ================================================================ */
 
-function afmeld(data) {
-  try {
-    const { token } = data;
-    if (!token) return { ok: false, fejl: 'Mangler afmeldingstoken.' };
-
-    const tilm = alleRaekker('Tilmeldinger').find(t => t.afmeldToken === token && t.status === 'aktiv');
-    if (!tilm) return { ok: false, fejl: 'Ugyldigt afmeldingslink — måske allerede afmeldt?' };
-
-    opdaterRaekke('Tilmeldinger', 'id', tilm.id, { status: 'afmeldt' });
-
-    // Fremryk venteliste
-    opdaterVenteliste(tilm.arrId);
-
-    // Send afmeldingsmail
-    try {
-      const arr = alleRaekker('Arrangementer').find(a => a.id === tilm.arrId);
-      sendAfmeldingsMail({ navn: tilm.navn, email: tilm.email, arrTitel: arr?.titel||'', arrDato: arr?.dato||'' });
-    } catch {}
-
-    return { ok: true, besked: 'Du er nu afmeldt. Vi håber at se dig til et andet arrangement.' };
-  } catch(e) { return { ok: false, fejl: e.message }; }
+function afmeld(params) {
+  const arrId = params.arrId;
+  const email = params.email;
+  if (!arrId || !email) return { ok: false, fejl: 'Mangler arrId eller email' };
+  return udfoerafmeld(arrId, email, false);
 }
 
-function opdaterVenteliste(arrId) {
+function afmeldMedToken(params) {
+  const token = params.token;
+  if (!token) return { ok: false, fejl: 'Mangler token' };
+
+  const tilmelding = findRaekke('Tilmeldinger', 'AfmeldToken', token);
+  if (!tilmelding) return { ok: false, fejl: 'Ugyldigt eller brugt afmeldingslink' };
+  if (tilmelding['Status'] !== 'aktiv') return { ok: false, fejl: 'Tilmelding er ikke aktiv' };
+
+  return udfoerafmeld(tilmelding['ArrID'], tilmelding['Email'], true);
+}
+
+function udfoerafmeld(arrId, email, fraToken) {
+  const lock = LockService.getScriptLock();
+  try { lock.waitLock(10000); } catch(e) { return { ok: false, fejl: 'Serveren er optaget' }; }
+
   try {
-    const arr = alleRaekker('Arrangementer').find(a => a.id === arrId);
-    if (!arr || !arr.maks) return;
-    const maks = parseInt(arr.maks);
-    const aktive = alleRaekker('Tilmeldinger')
-      .filter(t => t.arrId === arrId && t.status === 'aktiv');
-    const optaget = aktive.reduce((s,t) => s + (parseInt(t.antal)||1), 0);
-    const ledige = maks - optaget;
-    if (ledige <= 0) return;
-
-    // Find ældste person på venteliste der passer
-    const venteliste = alleRaekker('Tilmeldinger')
-      .filter(t => t.arrId === arrId && t.status === 'venteliste')
-      .sort((a,b) => new Date(a.dato) - new Date(b.dato));
-
-    for (const v of venteliste) {
-      if ((parseInt(v.antal)||1) <= ledige) {
-        opdaterRaekke('Tilmeldinger', 'id', v.id, { status: 'aktiv' });
-        try {
-          sendVentelisteMail({ navn: v.navn, email: v.email, arrTitel: arr.titel, arrDato: arr.dato });
-        } catch {}
+    const raekker = alleRaekker('Tilmeldinger');
+    let tilmelding = null;
+    for (let i = 0; i < raekker.length; i++) {
+      if (String(raekker[i]['ArrID']) === String(arrId)
+          && raekker[i]['Email'].toLowerCase() === email.toLowerCase()
+          && raekker[i]['Status'] === 'aktiv') {
+        tilmelding = raekker[i];
         break;
       }
     }
-  } catch {}
-}
+    if (!tilmelding) return { ok: false, fejl: 'Tilmelding ikke fundet' };
 
-/* ================================================================
-   MINE ARRANGEMENTER
-   ================================================================ */
+    const nu = isoNu();
+    opdaterRaekke('Tilmeldinger', 'ID', tilmelding['ID'], { Status: 'afmeldt', Opdateret: nu });
 
-function getMineArr(data) {
-  try {
-    const email = (data.email||'').toLowerCase().trim();
-    if (!email) return { ok: false, fejl: 'Mangler e-mail' };
-    const tilm  = alleRaekker('Tilmeldinger').filter(t => t.email.toLowerCase() === email && t.status !== 'afmeldt');
-    const arr   = alleRaekker('Arrangementer');
-    const appUrl = cfgOpt('APP_URL','');
-    return {
-      ok: true,
-      arr: tilm.map(t => {
-        const a = arr.find(x => x.id === t.arrId) || {};
-        return {
-          arrId:    t.arrId,
-          arrTitel: a.titel || '—',
-          arrDato:  a.dato  || '',
-          antal:    t.antal || 1,
-          status:   t.status,
-          afmeldLink: t.afmeldToken ? appUrl + '?afmeld=' + t.afmeldToken : ''
-        };
-      })
-    };
-  } catch(e) { return { ok: false, fejl: e.message }; }
-}
-
-/* ================================================================
-   ADMIN — HENT ALT
-   ================================================================ */
-
-function adminHentAlt() {
-  try {
-    const arr  = alleRaekker('Arrangementer');
-    const tilm = alleRaekker('Tilmeldinger');
-    return { ok: true, arr, tilm };
-  } catch(e) { return { ok: false, fejl: e.message }; }
-}
-
-function adminHentArr() {
-  try {
-    const arr = alleRaekker('Arrangementer');
-    return { ok: true, arr };
-  } catch(e) { return { ok: false, fejl: e.message }; }
-}
-
-/* ================================================================
-   ADMIN — MANUEL TILMELDING
-   ================================================================ */
-
-function adminManuelTilmeld(data) {
-  const lock = LockService.getScriptLock();
-  try {
-    lock.waitLock(10000);
-    const { arrId, navn, email, virk, antal, tlf, komm, sendBekr } = data;
-    const antalInt = Math.max(1, parseInt(antal)||1);
-    const normalEmail = (email||'').toLowerCase().trim();
-
-    const arr = alleRaekker('Arrangementer').find(a => a.id === arrId);
-    if (!arr) return { ok: false, fejl: 'Arrangement ikke fundet' };
-
-    const aktive = alleRaekker('Tilmeldinger').filter(t => t.arrId === arrId && t.status === 'aktiv');
-    const optaget = aktive.reduce((s,t) => s+(parseInt(t.antal)||1),0);
-    const maks = parseInt(arr.maks)||0;
-    let status = 'aktiv';
-    if (maks && (optaget + antalInt) > maks) status = 'venteliste';
-
-    const afmeldToken = uuid();
-    const appUrl = cfgOpt('APP_URL','');
-
-    tilfoejRaekke('Tilmeldinger', {
-      id: uuid(), arrId,
-      navn: (navn||'').trim(), virksomhed: (virk||'').trim(),
-      email: normalEmail, tlf: (tlf||'').trim(),
-      antal: antalInt, kommentar: (komm||'').trim(),
-      dato: isoNu(), status, afmeldToken
+    tilfoejRaekke('Afmeldinger', {
+      ID:       uuid(),
+      ArrID:    arrId,
+      ArrTitel: tilmelding['ArrTitel'] || '',
+      Navn:     tilmelding['Navn']     || '',
+      Email:    email,
+      Firma:    tilmelding['Firma']    || '',
+      Afmeldt:  nu,
+      Metode:   fraToken ? 'link' : 'admin',
     });
 
-    if (sendBekr) {
-      try {
-        sendBekraeftelsesMail({
-          navn, email: normalEmail, arrTitel: arr.titel, arrDato: arr.dato,
-          antal: antalInt, afmeldLink: appUrl + '?afmeld=' + afmeldToken, status
-        });
-      } catch {}
-    }
+    const arr = findRaekke('Arrangementer', 'ID', arrId);
+    sendAfmeldingsMail(email, tilmelding['Navn'], arr);
+    logEmail(arrId, email, 'afmelding');
+    opdaterVenteliste(arrId, arr);
 
-    return { ok: true, status };
-  } catch(e) { return { ok: false, fejl: e.message }; } finally { lock.releaseLock(); }
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function opdaterVenteliste(arrId, arr) {
+  const venteliste = alleRaekker('Venteliste').filter(function(r) {
+    return String(r['ArrID']) === String(arrId);
+  }).sort(function(a, b) { return Number(a['PladsNr']) - Number(b['PladsNr']); });
+
+  if (venteliste.length === 0) return;
+
+  const naeste = venteliste[0];
+  const afmeldToken = uuid();
+  const nu = isoNu();
+
+  tilfoejRaekke('Tilmeldinger', {
+    ID:          uuid(),
+    ArrID:       arrId,
+    ArrTitel:    naeste['ArrTitel'] || '',
+    Navn:        naeste['Navn']     || '',
+    Email:       naeste['Email']    || '',
+    Firma:       naeste['Firma']    || '',
+    Telefon:     naeste['Telefon']  || '',
+    Status:      'aktiv',
+    AfmeldToken: afmeldToken,
+    Tilmeldt:    nu,
+    Opdateret:   nu,
+  });
+
+  sletRaekke('Venteliste', 'ID', naeste['ID']);
+
+  if (naeste['Email']) {
+    sendLedigPladsmail(naeste['Email'], naeste['Navn'], arr, afmeldToken);
+    logEmail(arrId, naeste['Email'], 'ledig_plads');
+  }
 }
 
 /* ================================================================
-   ADMIN — AFMELD DELTAGER
+   ADMIN — DELTAGELSESOVERSIGT
    ================================================================ */
 
-function adminAfmeld(data) {
-  try {
-    const { arrId, email, sendMail } = data;
-    const normalEmail = (email||'').toLowerCase().trim();
-    const tilm = alleRaekker('Tilmeldinger')
-      .find(t => t.arrId === arrId && t.email.toLowerCase() === normalEmail && t.status === 'aktiv');
-    if (!tilm) return { ok: false, fejl: 'Aktiv tilmelding ikke fundet' };
-    opdaterRaekke('Tilmeldinger', 'id', tilm.id, { status: 'afmeldt' });
-    opdaterVenteliste(arrId);
-    if (sendMail) {
-      try {
-        const arr = alleRaekker('Arrangementer').find(a => a.id === arrId);
-        sendAfmeldingsMail({ navn: tilm.navn, email: tilm.email, arrTitel: arr?.titel||'', arrDato: arr?.dato||'' });
-      } catch {}
+function adminHentAlt(params) {
+  const arrId = params.arrId;
+
+  if (arrId) {
+    const tilmeldte  = alleRaekker('Tilmeldinger').filter(function(r) { return String(r['ArrID']) === String(arrId); });
+    const venteliste = alleRaekker('Venteliste').filter(function(r)   { return String(r['ArrID']) === String(arrId); });
+    const afmeldte   = alleRaekker('Afmeldinger').filter(function(r)  { return String(r['ArrID']) === String(arrId); });
+    return { ok: true, tilmeldte: tilmeldte, venteliste: venteliste, afmeldte: afmeldte };
+  }
+
+  const tilmeldte  = alleRaekker('Tilmeldinger');
+  const venteliste = alleRaekker('Venteliste');
+  const afmeldte   = alleRaekker('Afmeldinger');
+  const arrangementer = getArrangementer().arrangementer || [];
+
+  return { ok: true, tilmeldte: tilmeldte, venteliste: venteliste, afmeldte: afmeldte, arrangementer: arrangementer };
+}
+
+function adminManuelTilmeld(params) {
+  return tilmeld(params);
+}
+
+function adminAfmeld(params) {
+  return udfoerafmeld(params.arrId, params.email, false);
+}
+
+function adminSletPersonoplysninger(params) {
+  const email = params.email;
+  if (!email) return { ok: false, fejl: 'Mangler email' };
+
+  const kolonner = {
+    'Tilmeldinger': { emailKol: 'Email', felter: ['Navn', 'Email', 'Firma', 'Telefon'] },
+    'Venteliste':   { emailKol: 'Email', felter: ['Navn', 'Email', 'Firma', 'Telefon'] },
+    'Afmeldinger':  { emailKol: 'Email', felter: ['Navn', 'Email', 'Firma'] },
+  };
+
+  let slettet = 0;
+  Object.keys(kolonner).forEach(function(arknavn) {
+    const kfg = kolonner[arknavn];
+    const sheet = getSheet(arknavn);
+    const data = sheet.getDataRange().getValues();
+    const headers = data[0].map(function(h) { return String(h).trim(); });
+    const emailIdx = headers.indexOf(kfg.emailKol);
+    if (emailIdx === -1) return;
+
+    for (let i = 1; i < data.length; i++) {
+      if (String(data[i][emailIdx]).toLowerCase() === email.toLowerCase()) {
+        kfg.felter.forEach(function(felt) {
+          const fi = headers.indexOf(felt);
+          if (fi !== -1) sheet.getRange(i + 1, fi + 1).setValue('[SLETTET]');
+        });
+        slettet++;
+      }
     }
-    return { ok: true };
-  } catch(e) { return { ok: false, fejl: e.message }; }
+  });
+
+  sletRaekke('PushAbonnenter', 'Email', email);
+
+  tilfoejRaekke('Udsendelseshistorik', {
+    Tidspunkt: isoNu(),
+    ArrID:     '',
+    Type:      'GDPR-sletning',
+    Modtager:  email,
+    Status:    'ok',
+  });
+
+  return { ok: true, slettet: slettet };
 }
 
 /* ================================================================
-   POP-UP KONFIGURATION
+   POPUP KONFIGURATION
    ================================================================ */
 
 function getPopupKonfig() {
   try {
-    const raekker = alleRaekker('KonfigPopup');
-    const konfig = {};
-    raekker.forEach(r => {
-      try { konfig[r.noegle] = JSON.parse(r.vaerdi); }
-      catch { konfig[r.noegle] = r.vaerdi; }
-    });
-    return { ok: true, konfig };
-  } catch(e) { return { ok: false, fejl: e.message }; }
-}
-
-function adminGemPopupKonfig(data) {
-  try {
-    const konfig = data.konfig || {};
-    const sh = getSheet('KonfigPopup');
-    const vals = sh.getDataRange().getValues();
-    const headers = vals[0];
-    const noegleIdx = headers.indexOf('noegle');
-    const vaerdiIdx = headers.indexOf('vaerdi');
-
-    Object.keys(konfig).forEach(noegle => {
-      const vaerdiStr = JSON.stringify(konfig[noegle]);
-      let fundet = false;
-      for (let i = 1; i < vals.length; i++) {
-        if (vals[i][noegleIdx] === noegle) {
-          sh.getRange(i+1, vaerdiIdx+1).setValue(vaerdiStr);
-          fundet = true; break;
-        }
+    const raekker = alleRaekker('Pop-up');
+    if (raekker.length === 0) return { ok: true, popup: null };
+    const r = raekker[0];
+    return {
+      ok: true,
+      popup: {
+        aktiv:     r['Aktiv'] === true || r['Aktiv'] === 'TRUE' || r['Aktiv'] === 1,
+        titel:     r['Titel']    || '',
+        tekst:     r['Tekst']    || '',
+        billede:   r['Billede']  || '',
+        ctaTekst:  r['CTATekst'] || '',
+        ctaLink:   r['CTALink']  || '',
+        arrId:     r['ArrID']    || '',
+        enGang:    r['EnGang'] === true || r['EnGang'] === 'TRUE' || r['EnGang'] === 1,
+        opdateret: r['Opdateret'] || '',
       }
-      if (!fundet) {
-        const ny = [];
-        headers.forEach((h,i) => {
-          ny[i] = h === 'noegle' ? noegle : h === 'vaerdi' ? vaerdiStr : '';
-        });
-        sh.appendRow(ny);
-      }
-    });
-    return { ok: true };
-  } catch(e) { return { ok: false, fejl: e.message }; }
+    };
+  } catch (err) {
+    return { ok: false, fejl: err.message };
+  }
 }
 
-function adminHentPopupKonfig() {
-  return getPopupKonfig();
-}
+function adminGemPopupKonfig(params) {
+  const popup = params.popup;
+  if (!popup) return { ok: false, fejl: 'Mangler popup-data' };
 
-function adminGemBjaelkeKonfig(data) {
-  try {
-    adminGemPopupKonfig({ konfig: { bjaelke_override: data.override, bjaelke_tekst: data.tekst || '' } });
-    return { ok: true };
-  } catch(e) { return { ok: false, fejl: e.message }; }
+  const sheet = getSheet('Pop-up');
+  sheet.clearContents();
+  sheet.appendRow(['Aktiv','Titel','Tekst','Billede','CTATekst','CTALink','ArrID','EnGang','Opdateret']);
+  sheet.appendRow([
+    popup.aktiv   ? 'TRUE' : 'FALSE',
+    popup.titel   || '',
+    popup.tekst   || '',
+    popup.billede || '',
+    popup.ctaTekst || '',
+    popup.ctaLink  || '',
+    popup.arrId    || '',
+    popup.enGang  ? 'TRUE' : 'FALSE',
+    isoNu(),
+  ]);
+  return { ok: true };
 }
 
 /* ================================================================
-   PUSH-ABONNEMENTER
+   INFORMATIONSBJÆLKE
+   ================================================================ */
+
+function getInfoBjaelke() {
+  try {
+    const raekker = alleRaekker('Informationsbjælke');
+    if (raekker.length === 0) return { ok: true, bjaelke: null };
+    const r = raekker[0];
+    return {
+      ok: true,
+      bjaelke: {
+        aktiv:     r['Aktiv'] === true || r['Aktiv'] === 'TRUE' || r['Aktiv'] === 1,
+        tekst:     r['Tekst'] || '',
+        link:      r['Link']  || '',
+        opdateret: r['Opdateret'] || '',
+      }
+    };
+  } catch (err) {
+    return { ok: false, fejl: err.message };
+  }
+}
+
+function adminGemBjaelkeKonfig(params) {
+  const bjaelke = params.bjaelke;
+  if (!bjaelke) return { ok: false, fejl: 'Mangler bjælke-data' };
+
+  const sheet = getSheet('Informationsbjælke');
+  sheet.clearContents();
+  sheet.appendRow(['Aktiv','Tekst','Link','Opdateret']);
+  sheet.appendRow([
+    bjaelke.aktiv ? 'TRUE' : 'FALSE',
+    bjaelke.tekst || '',
+    bjaelke.link  || '',
+    isoNu(),
+  ]);
+  return { ok: true };
+}
+
+/* ================================================================
+   INDSTILLINGER
+   ================================================================ */
+
+function adminHentIndstillinger(params) {
+  try {
+    const raekker = alleRaekker('Indstillinger');
+    const indst = {};
+    raekker.forEach(function(r) { if (r['Noegle']) indst[r['Noegle']] = r['Vaerdi']; });
+    return { ok: true, indstillinger: indst };
+  } catch (err) {
+    return { ok: false, fejl: err.message };
+  }
+}
+
+function adminGemIndstillinger(params) {
+  const indstillinger = params.indstillinger;
+  if (!indstillinger) return { ok: false, fejl: 'Mangler indstillinger' };
+
+  const sheet = getSheet('Indstillinger');
+  const data = sheet.getDataRange().getValues();
+  const headers = data[0].map(function(h) { return String(h).trim(); });
+  const noegleIdx = headers.indexOf('Noegle');
+  const vaerdiIdx = headers.indexOf('Vaerdi');
+
+  Object.keys(indstillinger).forEach(function(key) {
+    const val = indstillinger[key];
+    let fundet = false;
+    for (let i = 1; i < data.length; i++) {
+      if (String(data[i][noegleIdx]) === key) {
+        sheet.getRange(i + 1, vaerdiIdx + 1).setValue(val);
+        fundet = true;
+        break;
+      }
+    }
+    if (!fundet) {
+      sheet.appendRow([key, val, isoNu()]);
+    }
+  });
+
+  return { ok: true };
+}
+
+/* ================================================================
+   MEDLEMSVIRKSOMHEDER
+   ================================================================ */
+
+function getMedlemsvirksomheder() {
+  try {
+    const raekker = alleRaekker('Medlemsvirksomheder').filter(function(r) { return !!r['Navn']; });
+    return { ok: true, virksomheder: raekker };
+  } catch (err) {
+    return { ok: false, fejl: err.message };
+  }
+}
+
+function adminHentMedlemsvirksomheder(params) {
+  return getMedlemsvirksomheder();
+}
+
+function adminGemMedlemsvirksomhed(params) {
+  const virksomhed = params.virksomhed;
+  if (!virksomhed || !virksomhed.navn) return { ok: false, fejl: 'Mangler virksomhedsnavn' };
+
+  const nu = isoNu();
+  if (virksomhed.id) {
+    opdaterRaekke('Medlemsvirksomheder', 'ID', virksomhed.id, {
+      Navn:      virksomhed.navn     || '',
+      Cvr:       virksomhed.cvr      || '',
+      Branche:   virksomhed.branche  || '',
+      Kontakt:   virksomhed.kontakt  || '',
+      Email:     virksomhed.email    || '',
+      Telefon:   virksomhed.telefon  || '',
+      Opdateret: nu,
+    });
+    return { ok: true, id: virksomhed.id };
+  } else {
+    const id = 'mv_' + Date.now();
+    tilfoejRaekke('Medlemsvirksomheder', {
+      ID:        id,
+      Navn:      virksomhed.navn    || '',
+      Cvr:       virksomhed.cvr     || '',
+      Branche:   virksomhed.branche || '',
+      Kontakt:   virksomhed.kontakt || '',
+      Email:     virksomhed.email   || '',
+      Telefon:   virksomhed.telefon || '',
+      Oprettet:  nu,
+      Opdateret: nu,
+    });
+    return { ok: true, id: id };
+  }
+}
+
+function adminSletMedlemsvirksomhed(params) {
+  const id = params.id;
+  if (!id) return { ok: false, fejl: 'Mangler id' };
+  const ok = sletRaekke('Medlemsvirksomheder', 'ID', id);
+  return { ok: ok };
+}
+
+/* ================================================================
+   PUSH NOTIFIKATIONER
    ================================================================ */
 
 function getVapidPublicKey() {
-  const url = cfgOpt('PUSH_WORKER_URL','');
-  if (!url) return { ok: false, fejl: 'Push Worker ikke konfigureret' };
+  const url = cfg('PUSH_WORKER_URL');
+  if (!url) return { ok: false, fejl: 'PUSH_WORKER_URL ikke konfigureret' };
   try {
-    const resp = UrlFetchApp.fetch(url + '/public-key', { muteHttpExceptions: true });
+    const resp = UrlFetchApp.fetch(url + '/public-key');
     const data = JSON.parse(resp.getContentText());
     return { ok: true, publicKey: data.publicKey };
-  } catch(e) { return { ok: false, fejl: e.message }; }
+  } catch (err) {
+    return { ok: false, fejl: err.message };
+  }
 }
 
-function registrerPushSubscription(data) {
+function registrerPushSubscription(params) {
+  const subscription = params.subscription;
+  const email        = params.email;
+  if (!subscription || !subscription.endpoint) return { ok: false, fejl: 'Mangler subscription' };
+
+  const eksisterende = findRaekke('PushAbonnenter', 'Endpoint', subscription.endpoint);
+  if (eksisterende) {
+    opdaterRaekke('PushAbonnenter', 'Endpoint', subscription.endpoint, {
+      Email:     email || eksisterende['Email'] || '',
+      Opdateret: isoNu(),
+    });
+  } else {
+    tilfoejRaekke('PushAbonnenter', {
+      ID:        uuid(),
+      Email:     email || '',
+      Endpoint:  subscription.endpoint,
+      P256dh:    (subscription.keys && subscription.keys.p256dh) || '',
+      Auth:      (subscription.keys && subscription.keys.auth)   || '',
+      Tilfojet:  isoNu(),
+      Opdateret: isoNu(),
+    });
+  }
+  return { ok: true };
+}
+
+function afmeldPushSubscription(params) {
+  const endpoint = params.endpoint;
+  if (!endpoint) return { ok: false, fejl: 'Mangler endpoint' };
+  sletRaekke('PushAbonnenter', 'Endpoint', endpoint);
+  return { ok: true };
+}
+
+function sendPushViaCF(subscription, titel, besked, url) {
+  const workerUrl = cfg('PUSH_WORKER_URL');
+  const secret    = cfg('PUSH_WORKER_SECRET');
+  if (!workerUrl || !secret) return false;
+
   try {
-    const { endpoint, p256dh, auth, email } = data;
-    if (!endpoint) return { ok: false, fejl: 'Mangler endpoint' };
-
-    // Opdatér hvis allerede registreret
-    const eksisterer = alleRaekker('PushAbonnenter').find(r => r.endpoint === endpoint);
-    if (eksisterer) {
-      opdaterRaekke('PushAbonnenter','endpoint',endpoint,{ email: email||eksisterer.email, auth, p256dh });
-      return { ok: true, ny: false };
-    }
-
-    tilfoejRaekke('PushAbonnenter', { endpoint, p256dh, auth, email: email||'', dato: isoNu() });
-    return { ok: true, ny: true };
-  } catch(e) { return { ok: false, fejl: e.message }; }
+    const resp = UrlFetchApp.fetch(workerUrl + '/send', {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { 'X-Push-Secret': secret },
+      payload: JSON.stringify({
+        subscription: subscription,
+        titel:        titel,
+        besked:       besked,
+        url:          url || cfg('APP_URL'),
+      }),
+      muteHttpExceptions: true,
+    });
+    const data = JSON.parse(resp.getContentText());
+    return data.ok === true;
+  } catch (err) {
+    console.error('Push fejl:', err);
+    return false;
+  }
 }
 
-function afmeldPushSubscription(data) {
-  try {
-    const { endpoint } = data;
-    // Markér som slettet (sæt endpoint til 'SLETTET:' + ts)
-    if (endpoint) opdaterRaekke('PushAbonnenter','endpoint',endpoint,{ endpoint: 'SLETTET:'+isoNu() });
-    return { ok: true };
-  } catch(e) { return { ok: false, fejl: e.message }; }
-}
+function adminSendPush(params) {
+  const titel   = params.titel;
+  const besked  = params.besked;
+  const linkUrl = params.url;
+  const arrId   = params.arrId;
 
-function adminHentPushAbonnenter() {
-  try {
-    const abb = alleRaekker('PushAbonnenter').filter(r => !r.endpoint.startsWith('SLETTET'));
-    return { ok: true, abonnenter: abb.map(a => ({ dato: a.dato, email: a.email || '—' })) };
-  } catch(e) { return { ok: false, fejl: e.message }; }
-}
+  if (!titel || !besked) return { ok: false, fejl: 'Mangler titel eller besked' };
 
-function adminHentPushStatus() {
-  const url = cfgOpt('PUSH_WORKER_URL','');
-  return { ok: true, konfigureret: !!url, url };
-}
+  // Smart push: hop over allerede tilmeldte (ved frist-påmindelser)
+  const udelad = {};
+  if (arrId) {
+    alleRaekker('Tilmeldinger').filter(function(r) {
+      return String(r['ArrID']) === String(arrId) && r['Status'] === 'aktiv';
+    }).forEach(function(t) {
+      if (t['Email']) udelad[t['Email'].toLowerCase()] = true;
+    });
+  }
 
-/* ================================================================
-   PUSH — SEND VIA CF WORKER
-   ================================================================ */
+  const abonnenter = alleRaekker('PushAbonnenter');
+  let sendt = 0, fejlet = 0;
 
-function sendPushViaCF(titel, besked, url) {
-  const workerUrl = cfgOpt('PUSH_WORKER_URL','');
-  if (!workerUrl) throw new Error('Push Worker ikke konfigureret');
-  const secret = cfgOpt('PUSH_WORKER_SECRET','');
-  const abonnenter = alleRaekker('PushAbonnenter')
-    .filter(r => !r.endpoint.startsWith('SLETTET') && r.endpoint && r.p256dh && r.auth);
+  abonnenter.forEach(function(ab) {
+    if (!ab['Endpoint']) return;
+    if (arrId && ab['Email'] && udelad[ab['Email'].toLowerCase()]) return;
 
-  let sendt = 0;
-  abonnenter.forEach(abb => {
-    try {
-      const payload = {
-        subscription: { endpoint: abb.endpoint, keys: { p256dh: abb.p256dh, auth: abb.auth } },
-        titel, besked, url: url || cfgOpt('APP_URL','')
-      };
-      UrlFetchApp.fetch(workerUrl + '/send', {
-        method: 'POST',
-        contentType: 'application/json',
-        payload: JSON.stringify(payload),
-        headers: { 'X-Push-Secret': secret },
-        muteHttpExceptions: true
-      });
-      sendt++;
-    } catch {}
+    const sub = {
+      endpoint: ab['Endpoint'],
+      keys: { p256dh: ab['P256dh'], auth: ab['Auth'] }
+    };
+    if (sendPushViaCF(sub, titel, besked, linkUrl)) sendt++; else fejlet++;
   });
-  return sendt;
+
+  logUdsendelse(arrId || '', 'push', titel, 'Sendt: ' + sendt + ', Fejlet: ' + fejlet);
+  return { ok: true, sendt: sendt, fejlet: fejlet };
 }
 
-function adminSendPush(data) {
-  try {
-    const sendt = sendPushViaCF(data.titel||'LYG Erhvervsklub', data.besked, data.link||'');
-    logEmail({ emne: data.titel||'Push', kanal:'push', modtagere: sendt, type:'manuel' });
-    return { ok: true, pushSendt: sendt };
-  } catch(e) { return { ok: false, fejl: e.message }; }
+function adminSendTestBesked(params) {
+  const subscription = params.subscription;
+  const titel        = params.titel;
+  const besked       = params.besked;
+  if (!subscription) return { ok: false, fejl: 'Mangler subscription' };
+
+  const ok = sendPushViaCF(subscription, titel || 'Test fra LYG', besked || 'Dette er en testbesked');
+  return { ok: ok };
 }
 
-/* ================================================================
-   ADMIN — SEND BESKED TIL DELTAGERE
-   ================================================================ */
-
-function adminSendManuelBesked(data) {
-  try {
-    const { maalgruppe, arrId, emne, indhold, kanal } = data;
-    if (!emne || !indhold) return { ok: false, fejl: 'Mangler emne eller indhold' };
-
-    let tilm = [];
-    if (maalgruppe === 'arr' && arrId) {
-      tilm = alleRaekker('Tilmeldinger').filter(t => t.arrId === arrId && t.status === 'aktiv');
-    } else {
-      tilm = alleRaekker('Tilmeldinger').filter(t => t.status === 'aktiv');
-    }
-
-    // Dedupliker på e-mail
-    const emails = [...new Set(tilm.map(t => t.email.toLowerCase()))];
-
-    let emailSendt = 0, pushSendt = 0;
-
-    if (kanal === 'email' || kanal === 'begge') {
-      emails.forEach(email => {
-        const p = tilm.find(t => t.email.toLowerCase() === email);
-        try {
-          sendBrevoMail({
-            til: email, tilNavn: p?.navn||'',
-            emne, htmlIndhold: `<p>${indhold.replace(/\n/g,'<br>')}</p>`,
-            tekstIndhold: indhold
-          });
-          emailSendt++;
-        } catch {}
-      });
-    }
-
-    if (kanal === 'push' || kanal === 'begge') {
-      try { pushSendt = sendPushViaCF('LYG Erhvervsklub', emne, ''); } catch {}
-    }
-
-    logEmail({ emne, kanal, modtagere: emails.length, emailSendt, pushSendt, type:'manuel' });
-    return { ok: true, modtagere: emails.length, emailSendt, pushSendt };
-  } catch(e) { return { ok: false, fejl: e.message }; }
-}
-
-function adminSendTestBesked(data) {
-  try {
-    const adminEmail = cfgOpt('ADMIN_EMAILS','').split(',')[0].trim();
-    if (!adminEmail) return { ok: false, fejl: 'ADMIN_EMAILS ikke sat' };
-    if (data.kanal !== 'push') {
-      sendBrevoMail({
-        til: adminEmail, tilNavn: 'Administrator',
-        emne: '[TEST] ' + (data.emne||'Test'),
-        htmlIndhold: `<p><strong>[TESTBESKED]</strong></p><p>${(data.indhold||'').replace(/\n/g,'<br>')}</p>`,
-        tekstIndhold: '[TESTBESKED]\n' + (data.indhold||'')
-      });
-    }
-    if (data.kanal === 'push' || data.kanal === 'begge') {
-      try { sendPushViaCF('[TEST] ' + (data.emne||'Test'), data.indhold||'', ''); } catch {}
-    }
-    return { ok: true };
-  } catch(e) { return { ok: false, fejl: e.message }; }
+function adminSendManuelBesked(params) {
+  return adminSendPush(params);
 }
 
 /* ================================================================
-   EMAIL HISTORIK
+   EMAIL (Brevo REST API)
    ================================================================ */
 
-function logEmail(data) {
-  try {
-    tilfoejRaekke('EmailHistorik', {
-      id: uuid(), dato: isoNu(),
-      emne: data.emne||'—', kanal: data.kanal||'email',
-      modtagere: data.modtagere||0, type: data.type||'manuel'
-    });
-  } catch {}
-}
+function sendBrevoMail(to, navn, emne, htmlIndhold) {
+  const apiKey      = cfg('BREVO_API_KEY');
+  const senderEmail = cfg('BREVO_SENDER_EMAIL') || 'info@lyg.dk';
+  const senderNavn  = cfg('BREVO_SENDER_NAVN')  || 'LYG Erhvervsklub';
 
-function adminHentEmailHistorik() {
-  try {
-    const h = alleRaekker('EmailHistorik').sort((a,b) => new Date(b.dato) - new Date(a.dato));
-    return { ok: true, historik: h.slice(0,50) };
-  } catch(e) { return { ok: false, fejl: e.message }; }
-}
-
-/* ================================================================
-   NYHEDER
-   ================================================================ */
-
-function adminOpretNyhed(data) {
-  try {
-    tilfoejRaekke('Nyheder', {
-      id: uuid(), titel: data.titel||'', tekst: data.tekst||'', dato: isoNu(), aktiv: true
-    });
-    return { ok: true };
-  } catch(e) { return { ok: false, fejl: e.message }; }
-}
-
-function adminSletNyhed(data) {
-  try {
-    opdaterRaekke('Nyheder','id',data.id,{ aktiv: false });
-    return { ok: true };
-  } catch(e) { return { ok: false, fejl: e.message }; }
-}
-
-/* ================================================================
-   KONTAKT HENVENDELSE
-   ================================================================ */
-
-function kontaktHenvendelse(data) {
-  try {
-    const { navn, email, virk, besked } = data;
-    sendBrevoMail({
-      til: cfgOpt('BREVO_SENDER_EMAIL','info@lyg.dk'),
-      tilNavn: 'LYG Erhvervsklub',
-      emne: 'Ny kontakthenvendelse fra ' + (navn||'Ukendt'),
-      htmlIndhold: `<p><strong>Fra:</strong> ${navn} (${email})<br><strong>Virksomhed:</strong> ${virk||'—'}</p><p>${(besked||'').replace(/\n/g,'<br>')}</p>`,
-      tekstIndhold: `Fra: ${navn} (${email})\nVirksomhed: ${virk||'—'}\n\n${besked||''}`
-    });
-    return { ok: true };
-  } catch(e) { return { ok: false, fejl: e.message }; }
-}
-
-/* ================================================================
-   E-MAIL VIA BREVO REST API
-   ================================================================ */
-
-function sendBrevoMail({ til, tilNavn, emne, htmlIndhold, tekstIndhold }) {
-  const apiKey   = cfg('BREVO_API_KEY');
-  const fraEmail = cfgOpt('BREVO_SENDER_EMAIL','info@lyg.dk');
-  const fraNavn  = cfgOpt('BREVO_SENDER_NAVN','LYG Erhvervsklub');
+  if (!apiKey) {
+    console.error('BREVO_API_KEY ikke konfigureret');
+    return false;
+  }
 
   const payload = {
-    sender:  { email: fraEmail, name: fraNavn },
-    to:      [{ email: til, name: tilNavn || til }],
-    subject: emne,
+    sender:      { name: senderNavn, email: senderEmail },
+    to:          [{ email: to, name: navn || '' }],
+    subject:     emne,
     htmlContent: htmlIndhold,
-    textContent: tekstIndhold
   };
 
-  const resp = UrlFetchApp.fetch('https://api.brevo.com/v3/smtp/email', {
-    method: 'POST',
-    contentType: 'application/json',
-    headers: { 'api-key': apiKey },
-    payload: JSON.stringify(payload),
-    muteHttpExceptions: true
-  });
-
-  const status = resp.getResponseCode();
-  if (status < 200 || status >= 300) {
-    throw new Error('Brevo-fejl ' + status + ': ' + resp.getContentText());
+  try {
+    const resp = UrlFetchApp.fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { 'api-key': apiKey },
+      payload: JSON.stringify(payload),
+      muteHttpExceptions: true,
+    });
+    return resp.getResponseCode() === 201;
+  } catch (err) {
+    console.error('Brevo fejl:', err);
+    return false;
   }
-  return true;
 }
 
-function sendBekraeftelsesMail({ navn, email, arrTitel, arrDato, antal, afmeldLink, status }) {
-  const erVenteliste = status === 'venteliste';
-  const emne = erVenteliste
-    ? `Venteliste: ${arrTitel}`
-    : `Bekræftelse: Tilmelding til ${arrTitel}`;
-  const html = `
-    <div style="font-family:sans-serif;max-width:560px;margin:0 auto">
-      <div style="background:#0d2b1a;padding:1.5rem 2rem;border-radius:8px 8px 0 0">
-        <h1 style="color:#b8973a;font-size:1.3rem;margin:0">LYG Erhvervsklub</h1>
-      </div>
-      <div style="background:#fff;padding:2rem;border:1px solid #e8e0d0;border-top:none;border-radius:0 0 8px 8px">
-        <p>Hej ${navn},</p>
-        ${erVenteliste
-          ? `<p>Du er sat på <strong>venteliste</strong> til <strong>${arrTitel}</strong>.<br>
-             Du vil modtage en e-mail, hvis der bliver ledige pladser.</p>`
-          : `<p>Din tilmelding til <strong>${arrTitel}</strong> er bekræftet.<br>
-             Antal deltagere: <strong>${antal}</strong><br>
-             Dato: ${arrDato}</p>
-             <p><a href="${afmeldLink}" style="color:#b8973a">Klik her for at afmelde dig</a></p>`
-        }
-        <hr style="border:none;border-top:1px solid #e8e0d0;margin:1.5rem 0">
-        <p style="font-size:.85rem;color:#647a6b">Lyngbygaard Golf · Lyngbygårdsvej 29, 8220 Brabrand · info@lyg.dk</p>
-      </div>
-    </div>`;
-
-  sendBrevoMail({ til: email, tilNavn: navn, emne, htmlIndhold: html, tekstIndhold: emne });
+function emailSkabelon(indhold) {
+  return '<!DOCTYPE html><html lang="da"><head><meta charset="UTF-8">'
+    + '<meta name="viewport" content="width=device-width,initial-scale=1"><style>'
+    + 'body{margin:0;padding:0;background:#f5f0e6;font-family:Georgia,serif;color:#1a1a1a}'
+    + '.wrap{max-width:600px;margin:30px auto;background:#fff;border-radius:4px;overflow:hidden}'
+    + '.header{background:#0d2b1a;padding:28px 32px;text-align:center}'
+    + '.header h1{color:#b8973a;font-size:22px;margin:0;letter-spacing:1px;font-weight:400}'
+    + '.header p{color:#ede6d4;font-size:12px;margin:6px 0 0;letter-spacing:2px;text-transform:uppercase}'
+    + '.body{padding:32px}.body p{line-height:1.7;font-size:15px;margin:0 0 16px}'
+    + '.cta{display:inline-block;background:#b8973a;color:#fff!important;padding:12px 28px;'
+    + 'border-radius:3px;text-decoration:none;font-size:14px;letter-spacing:1px;margin:8px 0}'
+    + '.footer{background:#163d25;padding:20px 32px;text-align:center}'
+    + '.footer p{color:#ede6d4;font-size:12px;margin:0;line-height:1.6}'
+    + 'hr{border:none;border-top:1px solid #ede6d4;margin:24px 0}'
+    + '</style></head><body><div class="wrap">'
+    + '<div class="header"><h1>LYNGBYGAARD</h1><p>Erhvervsklub</p></div>'
+    + '<div class="body">' + indhold + '</div>'
+    + '<div class="footer"><p>Lyngbygaard Golf &amp; Country Club · Erhvervsklub<br>'
+    + 'Lyngbygaardvej 35, 8520 Lystrup<br>'
+    + '<a href="mailto:info@lyg.dk" style="color:#b8973a">info@lyg.dk</a></p></div>'
+    + '</div></body></html>';
 }
 
-function sendAfmeldingsMail({ navn, email, arrTitel, arrDato }) {
-  sendBrevoMail({
-    til: email, tilNavn: navn,
-    emne: `Afmelding: ${arrTitel}`,
-    htmlIndhold: `<p>Hej ${navn},</p><p>Du er nu afmeldt <strong>${arrTitel}</strong> (${arrDato}).</p><p>Vi håber at se dig til et andet arrangement.</p>`,
-    tekstIndhold: `Hej ${navn},\n\nDu er nu afmeldt ${arrTitel} (${arrDato}).\n\nVi håber at se dig til et andet arrangement.`
-  });
+function sendBekraeftelsesMail(email, navn, arr, afmeldToken) {
+  const appUrl    = cfg('APP_URL') || 'https://johnfinmann-ctrl.github.io/erhvervsklub-lyg/';
+  const afmeldUrl = appUrl + '?afmeld=' + afmeldToken;
+  const arrTitel  = arr ? arr['Titel'] : 'arrangementet';
+  const arrDato   = arr ? arr['Dato']  : '';
+  const arrSted   = arr ? arr['Sted']  : '';
+
+  const html = emailSkabelon(
+    '<p>Kære ' + navn + ',</p>'
+    + '<p>Du er hermed tilmeldt:</p>'
+    + '<p><strong>' + arrTitel + '</strong><br>'
+    + (arrDato ? '&#128197; ' + arrDato : '')
+    + (arrSted ? ' &middot; &#128205; ' + arrSted : '') + '</p>'
+    + '<p>Vi glæder os til at se dig.</p>'
+    + '<hr><p style="font-size:13px;color:#666">Skulle du ikke kunne deltage:<br>'
+    + '<a href="' + afmeldUrl + '" class="cta">Afmeld tilmelding</a></p>'
+    + '<p style="font-size:12px;color:#999">Afmeldingslinket er personligt og må ikke deles.</p>'
+  );
+
+  return sendBrevoMail(email, navn, 'Tilmelding bekræftet: ' + arrTitel, html);
 }
 
-function sendVentelisteMail({ navn, email, arrTitel, arrDato }) {
-  const appUrl = cfgOpt('APP_URL','');
-  sendBrevoMail({
-    til: email, tilNavn: navn,
-    emne: `Ledig plads: ${arrTitel}`,
-    htmlIndhold: `<p>Hej ${navn},</p><p>Der er blevet en ledig plads til <strong>${arrTitel}</strong> (${arrDato}).<br>Din tilmelding er nu aktiv.</p><p><a href="${appUrl}">Besøg Erhvervsklubben</a></p>`,
-    tekstIndhold: `Hej ${navn},\n\nDer er en ledig plads til ${arrTitel} (${arrDato}). Din tilmelding er nu aktiv.\n\n${appUrl}`
-  });
+function sendAfmeldingsMail(email, navn, arr) {
+  const arrTitel = arr ? arr['Titel'] : 'arrangementet';
+  const html = emailSkabelon(
+    '<p>Kære ' + navn + ',</p>'
+    + '<p>Din afmelding til <strong>' + arrTitel + '</strong> er registreret.</p>'
+    + '<p>Du er velkommen til at tilmelde dig fremtidige arrangementer.</p>'
+  );
+  return sendBrevoMail(email, navn, 'Afmelding registreret: ' + arrTitel, html);
 }
 
-function adminHentPaamindPreview(data) {
-  return { ok: true, preview: 'Påmindelser sendes automatisk via tidsudløsere (se Triggere i Apps Script).' };
+function sendVentelisteMail(email, navn, arr, pladsNr) {
+  const arrTitel = arr ? arr['Titel'] : 'arrangementet';
+  const html = emailSkabelon(
+    '<p>Kære ' + navn + ',</p>'
+    + '<p>Arrangementet er desværre fuldt booket, men du er sat på ventelisten til:</p>'
+    + '<p><strong>' + arrTitel + '</strong></p>'
+    + '<p>Du er nr. <strong>' + pladsNr + '</strong> på ventelisten.</p>'
+    + '<p>Hvis der bliver en ledig plads, sender vi dig besked med det samme.</p>'
+  );
+  return sendBrevoMail(email, navn, 'Ventelistebekræftelse: ' + arrTitel, html);
+}
+
+function sendLedigPladsmail(email, navn, arr, afmeldToken) {
+  const appUrl    = cfg('APP_URL') || 'https://johnfinmann-ctrl.github.io/erhvervsklub-lyg/';
+  const afmeldUrl = appUrl + '?afmeld=' + afmeldToken;
+  const arrTitel  = arr ? arr['Titel'] : 'arrangementet';
+  const arrDato   = arr ? arr['Dato']  : '';
+
+  const html = emailSkabelon(
+    '<p>Kære ' + navn + ',</p>'
+    + '<p>Der er blevet en ledig plads til <strong>' + arrTitel + '</strong>.</p>'
+    + '<p>Du er nu tilmeldt' + (arrDato ? ' (dato: ' + arrDato + ')' : '') + '.</p>'
+    + '<p>Hvis du alligevel ikke kan deltage:<br>'
+    + '<a href="' + afmeldUrl + '" class="cta">Afmeld tilmelding</a></p>'
+  );
+  return sendBrevoMail(email, navn, 'Ledig plads: ' + arrTitel, html);
+}
+
+function sendAflysningsmail(email, navn, arrTitel, besked) {
+  const html = emailSkabelon(
+    '<p>Kære ' + navn + ',</p>'
+    + '<p>Vi skal desværre meddele, at <strong>' + arrTitel + '</strong> er aflyst.</p>'
+    + (besked ? '<p>' + besked + '</p>' : '')
+    + '<p>Vi beklager ulejligheden og håber at se dig til et kommende arrangement.</p>'
+  );
+  return sendBrevoMail(email, navn, 'Aflyst: ' + arrTitel, html);
+}
+
+function sendPaamindelsesMail(email, navn, arr, dage) {
+  const arrTitel = arr ? arr['Titel'] : 'arrangementet';
+  const appUrl   = cfg('APP_URL') || 'https://johnfinmann-ctrl.github.io/erhvervsklub-lyg/';
+  const tekst    = dage === 1 ? 'allerede i morgen' : ('om ' + dage + ' dage');
+
+  const html = emailSkabelon(
+    '<p>Kære ' + navn + ',</p>'
+    + '<p>En venlig reminder: <strong>' + arrTitel + '</strong> er ' + tekst + '.</p>'
+    + (arr && arr['Dato'] ? '<p>&#128197; ' + arr['Dato'] + (arr['Tid'] ? ' &middot; &#128336; ' + arr['Tid'] : '') + '</p>' : '')
+    + (arr && arr['Sted'] ? '<p>&#128205; ' + arr['Sted'] + '</p>' : '')
+    + '<p>Vi glæder os til at se dig!</p>'
+    + '<p><a href="' + appUrl + '" class="cta">Åbn Erhvervsklubben</a></p>'
+  );
+  return sendBrevoMail(email, navn, 'Påmindelse: ' + arrTitel + ' ' + tekst, html);
 }
 
 /* ================================================================
-   AUTOMATISK PÅMINDELSER (tidsudløser — kør dagligt)
-   Installer: Triggere → tilføj tidsstyret trigger på "sendPaamindelser"
+   PÅMINDELSER (tidsstyret trigger — kl. 08:00)
    ================================================================ */
 
 function sendPaamindelser() {
-  const idag = new Date();
-  const isoIdag = idag.toISOString().slice(0,10);
-  const arr = alleRaekker('Arrangementer').filter(a => a.status !== 'aflyst');
+  const nu   = new Date();
+  const iDag = new Date(nu.getFullYear(), nu.getMonth(), nu.getDate());
 
-  arr.forEach(a => {
-    if (!a.tilmeldfrist) return;
-    const fristDage = Math.ceil((new Date(a.tilmeldfrist) - idag) / 86400000);
-    if ([7,3,1].includes(fristDage)) {
-      const tilmeldte = alleRaekker('Tilmeldinger').filter(t => t.arrId === a.id && t.status === 'aktiv');
-      tilmeldte.forEach(t => {
-        try {
-          sendBrevoMail({
-            til: t.email, tilNavn: t.navn,
-            emne: `Påmindelse: Tilmeldingsfrist om ${fristDage} dag${fristDage>1?'e':''}`,
-            htmlIndhold: `<p>Hej ${t.navn},</p><p>Tilmeldingsfristen til <strong>${a.titel}</strong> er om <strong>${fristDage} dag${fristDage>1?'e':''}</strong> (${a.tilmeldfrist}).</p>`,
-            tekstIndhold: `Hej ${t.navn},\n\nTilmeldingsfristen til ${a.titel} er om ${fristDage} dag${fristDage>1?'e':''} (${a.tilmeldfrist}).`
+  const tilmeldte     = alleRaekker('Tilmeldinger').filter(function(r) { return r['Status'] === 'aktiv'; });
+  const arrangementer = alleRaekker('Arrangementer').filter(function(r) { return r['Status'] === 'aktiv'; });
+
+  // Lookup: arrId → Set af tilmeldte emails (til smart push)
+  const tilmeldteEmails = {};
+  tilmeldte.forEach(function(t) {
+    if (!tilmeldteEmails[t['ArrID']]) tilmeldteEmails[t['ArrID']] = {};
+    if (t['Email']) tilmeldteEmails[t['ArrID']][t['Email'].toLowerCase()] = true;
+  });
+
+  arrangementer.forEach(function(arr) {
+    const arrId = String(arr['ID']);
+
+    // ── Frist-påmindelser: 14, 7, 3, 1 dage FØR tilmeldfrist ──
+    if (arr['Tilmeldfrist']) {
+      const frist = parseDato(arr['Tilmeldfrist']);
+      if (frist) {
+        [14, 7, 3, 1].forEach(function(dage) {
+          const target = addDage(frist, -dage);
+          if (sammedag(iDag, target)) {
+            const dagTekst = dage === 1 ? '⚡ 1 dag tilbage' : ('🗓 ' + dage + ' dage tilbage');
+            const titel  = dagTekst + ' – Tilmeld nu';
+            const besked = 'Tilmeldingsfristen til ' + arr['Titel'] + ' er ' + datoDK(frist);
+            const emails = tilmeldteEmails[arrId] || {};
+            sendPushTilAlleUdenTilmeldte(titel, besked, emails);
+          }
+        });
+      }
+    }
+
+    // ── Dag-før-arrangement: email til tilmeldte + push til alle ──
+    if (arr['Dato']) {
+      const arrDato = parseDato(arr['Dato']);
+      if (arrDato) {
+        const dagenFoer = addDage(arrDato, -1);
+        if (sammedag(iDag, dagenFoer)) {
+          tilmeldte.filter(function(t) { return String(t['ArrID']) === arrId; }).forEach(function(t) {
+            if (t['Email'] && t['Navn']) {
+              sendPaamindelsesMail(t['Email'], t['Navn'], arr, 1);
+              logEmail(arrId, t['Email'], 'paamindelse_dag_foer');
+            }
           });
-        } catch {}
-      });
+
+          const besked = arr['Titel'] + ' er i morgen' + (arr['Tid'] ? ' kl. ' + arr['Tid'] : '');
+          sendPushTilAlleUdenTilmeldte('📅 I morgen: ' + arr['Titel'], besked, {});
+        }
+      }
     }
   });
+}
+
+function sendPushTilAlleUdenTilmeldte(titel, besked, udeladEmails) {
+  const abonnenter = alleRaekker('PushAbonnenter');
+  abonnenter.forEach(function(ab) {
+    if (!ab['Endpoint']) return;
+    if (ab['Email'] && udeladEmails[ab['Email'].toLowerCase()]) return;
+    const sub = { endpoint: ab['Endpoint'], keys: { p256dh: ab['P256dh'], auth: ab['Auth'] } };
+    sendPushViaCF(sub, titel, besked);
+  });
+}
+
+/* ================================================================
+   EMAIL / UDSENDELSESHISTORIK
+   ================================================================ */
+
+function logEmail(arrId, email, type) {
+  tilfoejRaekke('Udsendelseshistorik', {
+    Tidspunkt: isoNu(),
+    ArrID:     arrId || '',
+    Type:      type,
+    Modtager:  email,
+    Status:    'sendt',
+  });
+}
+
+function logUdsendelse(arrId, type, emne, status) {
+  tilfoejRaekke('Udsendelseshistorik', {
+    Tidspunkt: isoNu(),
+    ArrID:     arrId || '',
+    Type:      type,
+    Modtager:  emne,
+    Status:    status,
+  });
+}
+
+function adminHentEmailHistorik(params) {
+  const arrId = params.arrId;
+  const limit = params.limit;
+  let raekker = alleRaekker('Udsendelseshistorik');
+  if (arrId) raekker = raekker.filter(function(r) { return String(r['ArrID']) === String(arrId); });
+  raekker.sort(function(a, b) { return String(b['Tidspunkt']).localeCompare(String(a['Tidspunkt'])); });
+  if (limit) raekker = raekker.slice(0, Number(limit));
+  return { ok: true, historik: raekker };
+}
+
+/* ================================================================
+   EKSPORT — CSV / PRINT DELTAGERLISTE
+   ================================================================ */
+
+/**
+ * adminEksportDeltagere
+ * Returnerer en CSV-fil med deltagerliste for ét arrangement.
+ * Kræver params.arrId (og gyldigt adminToken, kontrolleret i routeren).
+ * Kan kaldes via doPost (body) eller doGet (query ?handling=adminEksportDeltagereGet&arrId=…&adminToken=…).
+ *
+ * Kolonner: Nr., Navn, Email, Firma, Telefon, Status, Tilmeldt
+ */
+function adminEksportDeltagere(params) {
+  const arrId = params.arrId;
+  if (!arrId) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: false, fejl: 'Mangler arrId' }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  const arr  = findRaekke('Arrangementer', 'ID', arrId);
+  const titl = arr ? (arr['Titel'] || arrId) : arrId;
+  const dato = arr ? (arr['Dato']  || '')    : '';
+
+  // Hent aktive tilmeldte + venteliste
+  const aktive = alleRaekker('Tilmeldinger').filter(function(r) {
+    return String(r['ArrID']) === String(arrId) && r['Status'] === 'aktiv';
+  }).sort(function(a, b) {
+    return String(a['Tilmeldt'] || '').localeCompare(String(b['Tilmeldt'] || ''));
+  });
+
+  const venteliste = alleRaekker('Venteliste').filter(function(r) {
+    return String(r['ArrID']) === String(arrId);
+  }).sort(function(a, b) {
+    return Number(a['PladsNr'] || 0) - Number(b['PladsNr'] || 0);
+  });
+
+  const afmeldte = alleRaekker('Afmeldinger').filter(function(r) {
+    return String(r['ArrID']) === String(arrId);
+  }).sort(function(a, b) {
+    return String(a['Afmeldt'] || '').localeCompare(String(b['Afmeldt'] || ''));
+  });
+
+  // BOM (UTF-8 med BOM så Excel åbner korrekt med æøå)
+  const BOM = '﻿';
+
+  // CSV-hjælper: escaper komma, linjeskift og anførselstegn
+  function csvFelt(v) {
+    var s = String(v === null || v === undefined ? '' : v);
+    if (s.indexOf(',') !== -1 || s.indexOf('"') !== -1 || s.indexOf('\n') !== -1) {
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+    return s;
+  }
+
+  function csvRaekke(arr) {
+    return arr.map(csvFelt).join(',');
+  }
+
+  var linjer = [];
+
+  // Overskrift
+  linjer.push(csvRaekke(['Arrangement', titl]));
+  linjer.push(csvRaekke(['Dato', dato]));
+  linjer.push(csvRaekke(['Eksporteret', datoDK(new Date())]));
+  linjer.push('');
+
+  // Aktive deltagere
+  linjer.push(csvRaekke(['--- TILMELDTE DELTAGERE (' + aktive.length + ') ---']));
+  linjer.push(csvRaekke(['Nr.', 'Navn', 'Email', 'Firma', 'Telefon', 'Tilmeldt']));
+  aktive.forEach(function(t, i) {
+    linjer.push(csvRaekke([
+      i + 1,
+      t['Navn']    || '',
+      t['Email']   || '',
+      t['Firma']   || '',
+      t['Telefon'] || '',
+      t['Tilmeldt'] ? t['Tilmeldt'].substring(0, 10) : '',
+    ]));
+  });
+  linjer.push('');
+
+  // Venteliste
+  if (venteliste.length > 0) {
+    linjer.push(csvRaekke(['--- VENTELISTE (' + venteliste.length + ') ---']));
+    linjer.push(csvRaekke(['PladsNr', 'Navn', 'Email', 'Firma', 'Telefon', 'Tilføjet']));
+    venteliste.forEach(function(v) {
+      linjer.push(csvRaekke([
+        v['PladsNr']  || '',
+        v['Navn']     || '',
+        v['Email']    || '',
+        v['Firma']    || '',
+        v['Telefon']  || '',
+        v['Tilfojet'] ? v['Tilfojet'].substring(0, 10) : '',
+      ]));
+    });
+    linjer.push('');
+  }
+
+  // Afmeldte (kompakt)
+  if (afmeldte.length > 0) {
+    linjer.push(csvRaekke(['--- AFMELDTE (' + afmeldte.length + ') ---']));
+    linjer.push(csvRaekke(['Navn', 'Email', 'Firma', 'Afmeldt', 'Metode']));
+    afmeldte.forEach(function(a) {
+      linjer.push(csvRaekke([
+        a['Navn']    || '',
+        a['Email']   || '',
+        a['Firma']   || '',
+        a['Afmeldt'] ? a['Afmeldt'].substring(0, 10) : '',
+        a['Metode']  || '',
+      ]));
+    });
+  }
+
+  var csvIndhold = BOM + linjer.join('\n');
+  var filnavn    = 'deltagere_' + String(arrId).replace(/[^a-zA-Z0-9_-]/g, '_') + '.csv';
+
+  return ContentService
+    .createTextOutput(csvIndhold)
+    .setMimeType(ContentService.MimeType.CSV);
+  // Bemærk: Content-Disposition-header sættes ikke af Apps Script,
+  // men browsere/klienter håndterer MIME-type CSV som download.
+}
+
+/**
+ * adminPrintDeltagere
+ * Returnerer en struktureret JSON-payload med HTML-tabel klar til print.
+ * Bruges af app.js til at åbne et printvindue i browseren.
+ */
+function adminPrintDeltagere(params) {
+  const arrId = params.arrId;
+  if (!arrId) return { ok: false, fejl: 'Mangler arrId' };
+
+  const arr  = findRaekke('Arrangementer', 'ID', arrId);
+  const titl = arr ? (arr['Titel'] || arrId) : arrId;
+  const dato = arr ? (arr['Dato']  || '')    : '';
+  const sted = arr ? (arr['Sted']  || '')    : '';
+
+  const aktive = alleRaekker('Tilmeldinger').filter(function(r) {
+    return String(r['ArrID']) === String(arrId) && r['Status'] === 'aktiv';
+  }).sort(function(a, b) {
+    return String(a['Tilmeldt'] || '').localeCompare(String(b['Tilmeldt'] || ''));
+  });
+
+  const venteliste = alleRaekker('Venteliste').filter(function(r) {
+    return String(r['ArrID']) === String(arrId);
+  }).sort(function(a, b) {
+    return Number(a['PladsNr'] || 0) - Number(b['PladsNr'] || 0);
+  });
+
+  function escHTML(s) {
+    return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  var raekker = aktive.map(function(t, i) {
+    return '<tr>'
+      + '<td>' + (i + 1) + '</td>'
+      + '<td>' + escHTML(t['Navn'])    + '</td>'
+      + '<td>' + escHTML(t['Firma'])   + '</td>'
+      + '<td>' + escHTML(t['Email'])   + '</td>'
+      + '<td>' + escHTML(t['Telefon']) + '</td>'
+      + '<td style="font-size:11px">' + escHTML((t['Tilmeldt'] || '').substring(0, 10)) + '</td>'
+      + '</tr>';
+  }).join('');
+
+  var venteRaekker = venteliste.map(function(v, i) {
+    return '<tr>'
+      + '<td>' + (i + 1) + '</td>'
+      + '<td>' + escHTML(v['Navn'])   + '</td>'
+      + '<td>' + escHTML(v['Firma'])  + '</td>'
+      + '<td>' + escHTML(v['Email'])  + '</td>'
+      + '<td>' + escHTML(v['Telefon'])+ '</td>'
+      + '<td></td>'
+      + '</tr>';
+  }).join('');
+
+  var html = '<!DOCTYPE html><html lang="da"><head>'
+    + '<meta charset="UTF-8"><title>Deltagerliste – ' + escHTML(titl) + '</title>'
+    + '<style>'
+    + 'body{font-family:Georgia,serif;color:#1a1a1a;margin:20px 30px}'
+    + 'h1{color:#0d2b1a;font-size:20px;border-bottom:2px solid #b8973a;padding-bottom:6px}'
+    + 'h2{color:#0d2b1a;font-size:14px;margin:20px 0 6px}'
+    + '.meta{font-size:13px;color:#555;margin-bottom:16px}'
+    + 'table{width:100%;border-collapse:collapse;font-size:13px}'
+    + 'th{background:#0d2b1a;color:#b8973a;padding:7px 10px;text-align:left}'
+    + 'td{padding:6px 10px;border-bottom:1px solid #ede6d4}'
+    + 'tr:nth-child(even) td{background:#f9f6ef}'
+    + '.venteliste th{background:#555}'
+    + '.footer{margin-top:30px;font-size:11px;color:#999;border-top:1px solid #ddd;padding-top:8px}'
+    + '@media print{.no-print{display:none}body{margin:10px}}'
+    + '</style></head><body>'
+    + '<div class="no-print" style="text-align:right;margin-bottom:10px">'
+    + '<button onclick="window.print()" style="background:#0d2b1a;color:#b8973a;border:none;padding:8px 20px;cursor:pointer;font-size:14px">🖨 Udskriv</button>'
+    + '&nbsp;<button onclick="window.close()" style="background:#ccc;border:none;padding:8px 14px;cursor:pointer;font-size:13px">Luk</button>'
+    + '</div>'
+    + '<h1>Deltagerliste — ' + escHTML(titl) + '</h1>'
+    + '<div class="meta">'
+    + (dato ? '📅 ' + escHTML(dato) : '')
+    + (sted ? ' &nbsp;·&nbsp; 📍 ' + escHTML(sted) : '')
+    + ' &nbsp;·&nbsp; Tilmeldte: <strong>' + aktive.length + '</strong>'
+    + (venteliste.length > 0 ? ' &nbsp;·&nbsp; Venteliste: <strong>' + venteliste.length + '</strong>' : '')
+    + '</div>'
+    + '<h2>Tilmeldte (' + aktive.length + ')</h2>'
+    + '<table><thead><tr><th>#</th><th>Navn</th><th>Firma</th><th>Email</th><th>Telefon</th><th>Dato</th></tr></thead>'
+    + '<tbody>' + (raekker || '<tr><td colspan="6" style="color:#999;font-style:italic">Ingen tilmeldte endnu</td></tr>') + '</tbody></table>';
+
+  if (venteliste.length > 0) {
+    html += '<h2 style="margin-top:24px">Venteliste (' + venteliste.length + ')</h2>'
+      + '<table class="venteliste"><thead><tr><th>#</th><th>Navn</th><th>Firma</th><th>Email</th><th>Telefon</th><th></th></tr></thead>'
+      + '<tbody>' + venteRaekker + '</tbody></table>';
+  }
+
+  html += '<div class="footer">Eksporteret ' + datoDK(new Date()) + ' · LYG Erhvervsklub</div>'
+    + '</body></html>';
+
+  return { ok: true, html: html, titel: titl, antal: aktive.length };
+}
+
+/* ================================================================
+   DATO HJÆLPERE
+   ================================================================ */
+
+function parseDato(str) {
+  if (!str) return null;
+  const s = String(str).trim();
+  let m;
+  if ((m = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/))) {
+    return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+  }
+  if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) {
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+  if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) {
+    return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+  }
+  return null;
+}
+
+function addDage(dato, antal) {
+  const d = new Date(dato);
+  d.setDate(d.getDate() + antal);
+  return d;
+}
+
+function sammedag(a, b) {
+  return a.getFullYear() === b.getFullYear()
+      && a.getMonth()    === b.getMonth()
+      && a.getDate()     === b.getDate();
+}
+
+function datoDK(dato) {
+  if (!dato) return '';
+  return dato.getDate() + '.' + (dato.getMonth() + 1) + '.' + dato.getFullYear();
+}
+
+function isoNu() {
+  return new Date().toISOString();
+}
+
+function uuid() {
+  return Utilities.getUuid();
 }

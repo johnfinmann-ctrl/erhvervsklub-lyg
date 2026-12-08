@@ -1,6 +1,20 @@
 /* ================================================================
-   LYNGBYGAARD ERHVERVSKLUB — app.js v9.5.0
+   LYNGBYGAARD ERHVERVSKLUB — app.js v9.5.2
    Al konfiguration samlet øverst. Ret her – ingen andre steder.
+
+   CHANGELOG v9.5.2:
+   · 5-punkts hovednenu: Forside | Kalender | EK Golf | Om EK | Kontakt
+   · Samme navigationsstruktur på mobil, iPad og PC
+   · EK Golf (pgGolf): sammenlægt med Om EK Golf-indhold
+     + EK-Golf onsdage, Golfturneringer, Golfrejser, SIM-Golf
+     + Golfrelaterede medlemsfordele
+     + Kommende golfarrangementer fra fælles kalender (type=Golf)
+     + GolfBox-link
+   · Om EK (pgOm): fokuseret på netværk, virksomheder og bliv-medlem
+     (EK-Golf onsdage-sektion fjernet — nu under EK Golf)
+   · Nyheder og Tilmeld fjernet fra navigation (kode dormant)
+   · Genvejskort på forside: 'golfarr'-link opdateret til 'Golf'
+   · CACHE_VERSION bumped til lyg-erhverv-v9.5.2
 
    CHANGELOG v9.5.0:
    · Popup: motivationsbillede vises nu korrekt — lokal billedsti + fallback
@@ -462,6 +476,8 @@ function brugerEmail() {
 /* ================================================================
    ROUTER & NAVIGATION
    ================================================================ */
+// v9.5.2: Navigationsmenuen viser: forside | kalender | golfarr | om | kontakt
+// Dormant sider (kode bevaret, ikke i menu): tilmelding, sponsor, nyheder
 const SIDER = ['forside','kalender','tilmelding','om','golfarr','sponsor','nyheder','kontakt','admin','mere'];
 let aktivSide = 'forside';
 
@@ -524,6 +540,52 @@ function efterRender(side, params) {
   if (side === 'forside') {
     hentForsideTilmelding();
     setTimeout(heroInit, 100);
+  }
+  // v9.5.2: EK Golf — hent kommende golfarrangementer asynkront
+  if (side === 'golfarr') {
+    hentGolfArrListe();
+  }
+}
+
+/* ================================================================
+   EK GOLF — hent kommende golfarrangementer (v9.5.2)
+   ================================================================ */
+async function hentGolfArrListe() {
+  const el = document.getElementById('golf-arr-liste');
+  if (!el) return;
+  try {
+    const alle = await hentAktiveArr();
+    const nu = Date.now();
+    // Filtrer: kun fremtidige arrangementer med type 'Golf' eller 'golf' i titlen
+    const golfArr = alle.filter(a => {
+      const dato = new Date(a.dato).getTime();
+      if (dato < nu - 86400000) return false; // Ikke fortid
+      const type = (a.type || '').toLowerCase();
+      const titel = (a.titel || '').toLowerCase();
+      return type === 'golf' || type.includes('golf') || titel.includes('golf') || titel.includes('ek-golf');
+    }).slice(0, 5); // Max 5 kommende
+
+    if (!golfArr.length) {
+      el.innerHTML = `<p class="ingen-arr-tekst">Ingen kommende golfarrangementer — se <button class="tekst-link" onclick="navTil('kalender')">hele kalenderen</button>.</p>`;
+      return;
+    }
+    el.innerHTML = golfArr.map(a => {
+      const ledigePladser = (a.maxDeltagere || 0) - (a.tilmeldte || 0);
+      const fuldt = ledigePladser <= 0;
+      return `
+<div class="arr-mini-kort" onclick="navTil('kalender')">
+  <div class="arr-mini-dato">${datoKort(a.dato)}</div>
+  <div class="arr-mini-info">
+    <strong>${esc(a.titel)}</strong>
+    ${a.sted ? `<span class="arr-mini-sted">📍 ${esc(a.sted)}</span>` : ''}
+  </div>
+  <div class="arr-mini-status ${fuldt ? 'fuldt' : 'ledigt'}">
+    ${fuldt ? 'Fuldt' : `${ledigePladser} ledig${ledigePladser !== 1 ? 'e' : ''}`}
+  </div>
+</div>`;
+    }).join('');
+  } catch(e) {
+    el.innerHTML = `<p class="ingen-arr-tekst">Kalender utilgængelig — <button class="tekst-link" onclick="navTil('kalender')">prøv kalenderen</button>.</p>`;
   }
 }
 
@@ -790,7 +852,7 @@ function pgForside(params = {}) {
       </div>
       <div class="footer-credit-blok">
         <span>Udviklet af <a href="https://nordic-operations.dk" target="_blank" rel="noopener">Nordic Operations</a></span>
-        <span class="footer-ver">v9.5.0</span>
+        <span class="footer-ver">v9.5.2</span>
       </div>
     </div>
   </footer>
@@ -1257,6 +1319,10 @@ function tilfoejKalender(arrId) {
 /* ================================================================
    OM ERHVERVSKLUBBEN (EK)
    ================================================================ */
+/* ================================================================
+   pgOm — v9.5.2: Fokuseret på netværk, virksomheder, bliv-medlem
+   EK-Golf onsdage er flyttet til pgGolf (EK Golf-siden)
+   ================================================================ */
 function pgOm(params = {}) {
   const medlemmer = hentMedlemsvirksomheder();
   return `
@@ -1281,27 +1347,59 @@ function pgOm(params = {}) {
       </div>
     </div>
 
-    <!-- Hvad vi tilbyder — magasin-kort-grid -->
-    <p class="mag-eyebrow" style="margin:1.5rem 0 .75rem">Hvad vi tilbyder</p>
-    <div class="om-punkter">
-      ${CONFIG.golfArrangementer.slice(0,4).map(g=>`
-      <div class="om-punkt-kort">
-        <strong>${esc(g.titel)}</strong>
-        <p>${esc(g.besk)}</p>
-      </div>`).join('')}
+    <!-- Erhvervsnetværket — hvad vi er -->
+    <div class="om-sek" style="margin-top:1rem">
+      <h2 class="sek-h">Erhvervsnetværket</h2>
+      <p class="om-tekst">Erhvervsklubben er et aktivt forretningsnetværk baseret på Lyngbygaard Golf — med arrangementer, golf og fællesskab som bindeled. Vi samler lokale virksomheder og beslutningstagere på tværs af brancher og skaber rammer for relationer, som dur i hverdagen.</p>
+      <div class="om-punkter" style="margin-top:.75rem">
+        <div class="om-punkt-kort">
+          <strong>🤝 Erhvervsarrangementer</strong>
+          <p>Foredrag, rundvisninger, frokoster og netværksaftener med virksomheder i Aarhus-regionen.</p>
+        </div>
+        <div class="om-punkt-kort">
+          <strong>⛳ Golf & oplevelser</strong>
+          <p>EK-Golf onsdage, turneringer, golfrejser og SIM-Golf for alle niveauer.</p>
+        </div>
+        <div class="om-punkt-kort">
+          <strong>🏢 Company Day</strong>
+          <p>Skræddersyede firmadage med golf, forplejning og professionelt program.</p>
+        </div>
+        <div class="om-punkt-kort">
+          <strong>🌐 Synlighed</strong>
+          <p>Bliv set af 100+ erhvervsmedlemmer i app, nyhedsbrev og ved alle arrangementer.</p>
+        </div>
+      </div>
     </div>
 
-    <!-- EK-Golf -->
-    <div class="om-sek" style="margin-top:1.5rem">
-      <h2 class="sek-h">EK-Golf onsdage</h2>
-      <p class="om-tekst">Hvert år arrangerer Erhvervsklubben onsdagsgolf for alle niveauer. Uformelt, socialt og åbent for alle. Mød kollegaerne fra nabovirksomheden på fairwayen.</p>
-      <div class="ekgolf-info-grid">
-        <div class="ekgolf-kort"><span class="ek-ikon">📅</span><strong>Hvornår</strong><span>Onsdage i sæsonen</span></div>
-        <div class="ekgolf-kort"><span class="ek-ikon">⛳</span><strong>Niveau</strong><span>Alle niveauer</span></div>
-        <div class="ekgolf-kort"><span class="ek-ikon">📍</span><strong>Sted</strong><span>Lyngbygaard Golf</span></div>
-        <div class="ekgolf-kort"><span class="ek-ikon">📱</span><strong>Tilmelding</strong><span>Via GolfBox</span></div>
+    <!-- Fordele ved erhvervsmedlemskab -->
+    <div class="om-sek" style="margin-top:1rem">
+      <h2 class="sek-h">Fordele ved erhvervsmedlemskab</h2>
+      <p class="om-tekst">Erhvervsmedlemskabet giver adgang til hele EK-universet — arrangementer, golf, netværk og synlighed.</p>
+      <div class="om-punkter" style="margin-top:.75rem">
+        <div class="om-punkt-kort">
+          <strong>📅 Alle EK-arrangementer</strong>
+          <p>Prioriteret adgang og tilmelding til alle erhvervsarrangementer i sæsonen.</p>
+        </div>
+        <div class="om-punkt-kort">
+          <strong>⛳ EK-Golf</strong>
+          <p>Adgang til EK-Golf onsdage, turneringer, golfrejser og SIM-Golf.</p>
+        </div>
+        <div class="om-punkt-kort">
+          <strong>📱 EK-appen</strong>
+          <p>Tilmelding, kalender, push-notifikationer og overblik direkte i appen.</p>
+        </div>
+        <div class="om-punkt-kort">
+          <strong>🏆 Synlighed</strong>
+          <p>Jeres virksomhed præsenteret for hele netværket ved arrangementer og i appen.</p>
+        </div>
       </div>
-      <a href="${CONFIG.golfboxUrl}" target="_blank" rel="noopener" class="knap-p" style="display:inline-block;margin-top:1rem">Åbn GolfBox →</a>
+    </div>
+
+    <!-- Company Day -->
+    <div class="om-sek" style="margin-top:1rem">
+      <h2 class="sek-h">Company Day</h2>
+      <p class="om-tekst">Company Day er Erhvervsklubbens signaturarrangement for virksomheder — en hel dag på Lyngbygaard med golf, forplejning og fællesskab. Program og pris aftales individuelt med kontoret.</p>
+      <button class="knap-sek" style="margin-top:.75rem" onclick="navTil('golfarr')">Læs mere om EK Golf →</button>
     </div>
 
     <!-- Bliv medlem -->
@@ -1526,18 +1624,26 @@ const GOLF_IKONER = {
   'ga6': `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`
 };
 
+/* ================================================================
+   pgGolf — v9.5.2: Sammenlægt EK Golf + Om EK Golf
+   Indeholder: EK-Golf onsdage, Golfturneringer, Golfrejser,
+   SIM-Golf, Golfrelaterede fordele, Kommende golfarrangementer,
+   GolfBox-link, Company Day, Firmaarrangementer
+   ================================================================ */
 function pgGolf(params = {}) {
+  // Hent kommende golfarrangementer fra fælles kalender (asynkront overlay)
+  const golfArrHtml = pgGolfKommendeArr();
   return `
 <div class="side-golf">
   <div class="prem-hero">
     <div class="prem-hero-deko" aria-hidden="true"></div>
-    <h1>EK-Golf</h1>
-    <p>Golf og firmaarrangementer i <span class="guld-tekst">professionelle rammer</span></p>
+    <h1>EK Golf</h1>
+    <p>Golf, netværk og oplevelser i <span class="guld-tekst">professionelle rammer</span></p>
   </div>
 
   <div class="mag-layout">
 
-    <!-- EK-Golf onsdag — editorial intro -->
+    <!-- ── EK-Golf onsdage ──────────────────────────────────── -->
     <div class="golf-ek-intro-ed">
       <div class="golf-ek-intro-ed-ikon">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
@@ -1545,12 +1651,73 @@ function pgGolf(params = {}) {
       <div class="golf-ek-intro-ed-tekst">
         <h2>EK-Golf onsdage</h2>
         <p>Erhvervsklubbens uformelle onsdagsgolf er åben for alle niveauer — fra begynder til rutineret spiller. Socialt, afslappet og et fremragende sted at møde nye forretningsforbindelser på banen.</p>
+        <div class="ekgolf-info-grid" style="margin:.75rem 0">
+          <div class="ekgolf-kort"><span class="ek-ikon">📅</span><strong>Hvornår</strong><span>Onsdage i sæsonen</span></div>
+          <div class="ekgolf-kort"><span class="ek-ikon">⛳</span><strong>Niveau</strong><span>Alle niveauer</span></div>
+          <div class="ekgolf-kort"><span class="ek-ikon">📍</span><strong>Sted</strong><span>Lyngbygaard Golf</span></div>
+          <div class="ekgolf-kort"><span class="ek-ikon">📱</span><strong>Tilmelding</strong><span>Via GolfBox</span></div>
+        </div>
         <a href="${CONFIG.golfboxUrl}" target="_blank" rel="noopener" class="knap-p">Book via GolfBox →</a>
       </div>
     </div>
 
-    <!-- Company Day — editorial fremhævet sektion -->
-    <div class="company-day-sek">
+    <!-- ── Kommende golfarrangementer fra fælles kalender ───── -->
+    <div id="golf-kommende-wrap">
+      ${golfArrHtml}
+    </div>
+
+    <!-- ── Golfturneringer ───────────────────────────────────── -->
+    <div class="om-sek" style="margin-top:1.25rem">
+      <h2 class="sek-h">Golfturneringer</h2>
+      <p class="om-tekst">Hvert år afholder Erhvervsklubben egne turneringer for medlemmer og inviterede gæster. Lav håndikap eller nybegynder — der er plads til alle. Turneringerne annonceres i kalenderen og via push-notifikationer.</p>
+      <button class="knap-p" style="margin-top:.75rem" onclick="navTil('kalender')">Se kalender →</button>
+    </div>
+
+    <!-- ── Golfrejser ────────────────────────────────────────── -->
+    <div class="om-sek" style="margin-top:1rem">
+      <h2 class="sek-h">Golfrejser</h2>
+      <p class="om-tekst">Lyngbygaard Erhvervsklub arrangerer golfrejser til udvalgte destinationer for erhvervsmedlemmer. Golf, oplevelser og netværk i ét. Rejserne planlægges i samarbejde med memberne — kontakt os for at høre nærmere.</p>
+      <button class="knap-sek" style="margin-top:.75rem" onclick="navTil('kontakt')">Hør mere om golfrejser →</button>
+    </div>
+
+    <!-- ── SIM-Golf ──────────────────────────────────────────── -->
+    <div class="om-sek" style="margin-top:1rem">
+      <h2 class="sek-h">SIM-Golf</h2>
+      <p class="om-tekst">Lyngbygaard Golf tilbyder indendørs golfsimulatorer til sæsonforlænget golf, træning og underholdning. Perfekt til firmaarrangementer, teambuilding eller en uformel aften med kollegaer — uanset vejret.</p>
+      <div class="ekgolf-info-grid" style="margin:.75rem 0">
+        <div class="ekgolf-kort"><span class="ek-ikon">🖥️</span><strong>Hvad</strong><span>Indendørs golf</span></div>
+        <div class="ekgolf-kort"><span class="ek-ikon">🌧️</span><strong>Hvornår</strong><span>Året rundt</span></div>
+        <div class="ekgolf-kort"><span class="ek-ikon">👥</span><strong>For hvem</strong><span>Alle niveauer</span></div>
+        <div class="ekgolf-kort"><span class="ek-ikon">📍</span><strong>Sted</strong><span>Lyngbygaard Golf</span></div>
+      </div>
+      <button class="knap-sek" onclick="navTil('kontakt')">Forespørg om SIM-Golf →</button>
+    </div>
+
+    <!-- ── Golfrelaterede medlemsfordele ────────────────────── -->
+    <div class="om-sek" style="margin-top:1rem">
+      <h2 class="sek-h">Golfrelaterede medlemsfordele</h2>
+      <div class="om-punkter" style="margin-top:.75rem">
+        <div class="om-punkt-kort">
+          <strong>⛳ Greenfee-adgang</strong>
+          <p>Erhvervsmedlemmer har adgang til Lyngbygaard-banen ved alle EK-arrangementer.</p>
+        </div>
+        <div class="om-punkt-kort">
+          <strong>🏆 Turneringsdeltagelse</strong>
+          <p>Prioriteret adgang til EK-turneringer og inviterede turnerings-events.</p>
+        </div>
+        <div class="om-punkt-kort">
+          <strong>🤝 Netværk på banen</strong>
+          <p>Mød beslutningstagere fra 100+ virksomheder under uformelle golfformer.</p>
+        </div>
+        <div class="om-punkt-kort">
+          <strong>🌍 Golfrejser</strong>
+          <p>Adgang til eksklusive EK-golfrejser til udvalgte destinationer.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Company Day — editorial fremhævet sektion ────────── -->
+    <div class="company-day-sek" style="margin-top:1.25rem">
       <div class="company-day-inner">
         <div>
           <p class="company-day-eyebrow">Firmaarrangement</p>
@@ -1571,7 +1738,7 @@ function pgGolf(params = {}) {
       </div>
     </div>
 
-    <!-- Øvrige firmaarrangementer — magasin-kort-grid -->
+    <!-- ── Alle firmaarrangementer — magasin-kort-grid ───────── -->
     <p class="mag-eyebrow" style="margin:1.5rem 0 .75rem">Alle firmaarrangementer</p>
     <div class="mag-kort-grid">
       ${CONFIG.golfArrangementer.map(g => `
@@ -1597,7 +1764,27 @@ function pgGolf(params = {}) {
       </div>`).join('')}
     </div>
 
+    <!-- ── GolfBox-link ──────────────────────────────────────── -->
+    <div style="text-align:center;padding:1.5rem 0 .5rem">
+      <a href="${CONFIG.golfboxUrl}" target="_blank" rel="noopener" class="knap-sek" style="display:inline-flex;align-items:center;gap:.5rem">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="3"/><path d="M12 9v12"/><path d="M9 21h6"/><path d="M12 9c-3 0-6 1.5-6 4s3 4 6 4 6-1.5 6-4"/></svg>
+        Åbn GolfBox
+      </a>
+    </div>
+
   </div><!-- /mag-layout -->
+</div>`;
+}
+
+/* Hjælpefunktion: hent kommende golfarrangementer fra fælles kalender */
+function pgGolfKommendeArr() {
+  // Returnerer en placeholder der udfyldes asynkront i efterRender
+  return `
+<div class="om-sek" style="margin-top:1.25rem">
+  <h2 class="sek-h">Kommende golfarrangementer</h2>
+  <div id="golf-arr-liste" class="arr-mini-liste">
+    <div class="spinner" aria-label="Henter arrangementer…"></div>
+  </div>
 </div>`;
 }
 
