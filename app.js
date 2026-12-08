@@ -1,6 +1,15 @@
 /* ================================================================
-   LYNGBYGAARD ERHVERVSKLUB — app.js v9.4.2
+   LYNGBYGAARD ERHVERVSKLUB — app.js v9.5.0
    Al konfiguration samlet øverst. Ret her – ingen andre steder.
+
+   CHANGELOG v9.5.0:
+   · Popup: motivationsbillede vises nu korrekt — lokal billedsti + fallback
+   · Popup: kontoret kan administrere billede, tekst og link pr. arrangement
+   · Arrangements-kort: hele kortet klikbart, billede og salgstekst synlige
+   · Ugentlig virksomhedsrotation: 4 nye virksomheder hver mandag (deterministisk)
+   · Genvejskort: autentiske guldbaggrunde med premium-ikoner
+   · iPad: responsive-rettelser, ingen horisontal scroll
+   · Footer versionsnummer opdateret til v9.5.0
 
    CHANGELOG v9.4.2:
    · Fuld backend-integration: alle API-kald bruger 'handling' (v9.4.2 Code.gs)
@@ -122,6 +131,22 @@ const CONFIG = {
     arr:     './images/kenburns-03-golfspiller.jpg',
     klubhus: './images/kenburns-04-portraet.jpg',
     logo:    './images/lyg-logo-transparent.png'
+  },
+
+  /* ── Lokale motivationsbilleder pr. arrangement ──────────── */
+  /* Bruges af popup og arrangements-kort. Billederne gemmes   */
+  /* i ./images/arr/ — samme filnavn som arrangement-id.       */
+  arrBilleder: {
+    'e27-01': './images/kenburns-03-golfspiller.jpg',   /* SIM-Golf */
+    'e27-02': './images/kenburns-03-golfspiller.jpg',   /* SIM-Golf */
+    'e27-03': './images/kenburns-02-klubhus.jpg',       /* TrygFonden */
+    'e27-04': './images/kenburns-04-portraet.jpg',      /* GNAGS */
+    'e27-05': './images/kenburns-01-golfbane.jpg',      /* Rom */
+    'e27-06': './images/kenburns-01-golfbane.jpg',      /* Tange Sø */
+    'e27-07': './images/kenburns-01-golfbane.jpg',      /* Marbæk */
+    'e27-08': './images/kenburns-02-klubhus.jpg',       /* Kæmpelejr */
+    'e27-09': './images/kenburns-01-golfbane.jpg',      /* Barsebäck */
+    'e27-10': './images/kenburns-04-portraet.jpg'       /* Afslutning */
   }
 };
 
@@ -663,25 +688,28 @@ function pgForside(params = {}) {
     </svg>
   </div>
 
-  <!-- Kompakte genveje — 3 primære indgange -->
+  <!-- Kompakte genveje — 3 primære indgange med premium guldbaggrunde -->
   <div class="forside-genveje">
-    <button class="forside-genvej" onclick="navTil('kalender')">
+    <button class="forside-genvej genvej-kalender" onclick="navTil('kalender')">
       <span class="forside-genvej-ikon">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
       </span>
-      <span>Årskalender</span>
+      <span class="genvej-label">Årskalender</span>
+      <span class="genvej-sub">10 arrangementer</span>
     </button>
-    <button class="forside-genvej" onclick="navTil('om')">
+    <button class="forside-genvej genvej-netvaerk" onclick="navTil('om')">
       <span class="forside-genvej-ikon">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
       </span>
-      <span>Erhvervsnetværk</span>
+      <span class="genvej-label">Erhvervsnetværk</span>
+      <span class="genvej-sub">100+ virksomheder</span>
     </button>
-    <button class="forside-genvej" onclick="navTil('golfarr')">
+    <button class="forside-genvej genvej-company" onclick="navTil('golfarr')">
       <span class="forside-genvej-ikon">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg>
       </span>
-      <span>Company Day</span>
+      <span class="genvej-label">Company Day</span>
+      <span class="genvej-sub">Book jeres dag</span>
     </button>
   </div>
 
@@ -705,6 +733,37 @@ function pgForside(params = {}) {
       </div>
     </div>
   </div>
+
+  <!-- Ugens virksomheder — roterer hver mandag -->
+  ${(() => {
+    const ugensVirk = hentUgensVirksomheder(4);
+    if (!ugensVirk.length) return '';
+    return `<div class="ugens-virk-sek">
+      <div class="ugens-virk-hd">
+        <span class="ugens-virk-label">UGENS MEDLEMMER</span>
+        <span class="ugens-virk-note">Roterer hver mandag</span>
+      </div>
+      <div class="ugens-virk-grid">
+        ${ugensVirk.map(m => {
+          const navn = typeof m === 'string' ? m : m.navn;
+          const url  = typeof m === 'string' ? '' : (m.url || '');
+          const bogstav = navn ? navn.charAt(0).toUpperCase() : '?';
+          if (url && url.startsWith('http')) {
+            return `<a href="${esc(url)}" target="_blank" rel="noopener" class="ugens-virk-kort">
+              <span class="ugens-virk-initial">${esc(bogstav)}</span>
+              <span class="ugens-virk-navn">${esc(navn)}</span>
+              <svg class="ugens-virk-pil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            </a>`;
+          }
+          return `<div class="ugens-virk-kort">
+            <span class="ugens-virk-initial">${esc(bogstav)}</span>
+            <span class="ugens-virk-navn">${esc(navn)}</span>
+          </div>`;
+        }).join('')}
+      </div>
+      <button class="knap-sek full-w" onclick="navTil('om')" style="margin-top:.75rem">Se alle ${hentMedlemsvirksomheder().length} virksomheder</button>
+    </div>`;
+  })()}
 
   <!-- Push-notifikationer (kun hvis konfigureret) -->
   <div id="push-sektion" style="display:none" class="forside-sek push-sek">
@@ -731,7 +790,7 @@ function pgForside(params = {}) {
       </div>
       <div class="footer-credit-blok">
         <span>Udviklet af <a href="https://nordic-operations.dk" target="_blank" rel="noopener">Nordic Operations</a></span>
-        <span class="footer-ver">v9.3.0</span>
+        <span class="footer-ver">v9.5.0</span>
       </div>
     </div>
   </footer>
@@ -1386,6 +1445,31 @@ function hentMedlemsvirksomheder() {
   if (gemt && gemt.length && typeof gemt[0] === 'object') return gemt;
   /* Fallback til standard-liste (officiel fra lyg.dk/medlemmer) */
   return MEDL_STANDARD;
+}
+
+/* ─── Ugentlig rotation: 4 virksomheder pr. mandag ────────────
+   Deterministisk: samme 4 for alle brugere i samme uge.
+   Roterer hele listen over tid — ligeligt synlighed.
+   Ny uge starter mandag kl. 00:00 lokal tid.
+   ──────────────────────────────────────────────────────────── */
+function ugeNummer() {
+  const nu = new Date();
+  const aaret = new Date(nu.getFullYear(), 0, 1);
+  const dage = Math.floor((nu - aaret) / 86400000);
+  /* ISO-uge-nr approx: dag siden årets start + ugedag-offset / 7 */
+  return Math.ceil((dage + aaret.getDay() + 1) / 7);
+}
+
+function hentUgensVirksomheder(antal = 4) {
+  const liste = hentMedlemsvirksomheder();
+  if (!liste || liste.length === 0) return [];
+  const uge = ugeNummer() + new Date().getFullYear() * 100; /* unik pr. uge+år */
+  const start = (uge * antal) % liste.length;
+  const res = [];
+  for (let i = 0; i < antal; i++) {
+    res.push(liste[(start + i) % liste.length]);
+  }
+  return res;
 }
 
 function renderMedlemmer(liste) {
@@ -3239,8 +3323,9 @@ function _visPopup(data, forsinkelsesSek) {
     pladserHtml = `<div class="ek-popup-pladser pladser-badge ${cls}">${tekst}</div>`;
   }
 
-  // Billede (fra arrangement-data eller admin-billede)
-  const billedeUrl = data.billede || '';
+  // Billede: prioriter lokalt arr-billede → arr.billede → tomt
+  const lokaltBillede = data.arrId ? (CONFIG.arrBilleder?.[data.arrId] || '') : '';
+  const billedeUrl = lokaltBillede || data.billede || '';
   const billedeHtml = billedeUrl
     ? `<div class="ek-popup-billede-wrap"><img src="${billedeUrl}" alt="${data.titel || ''}" loading="lazy" onerror="this.parentNode.style.display='none'"></div>`
     : '';
