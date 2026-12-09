@@ -4010,3 +4010,8 @@ a.ugens-virk-kort:hover {
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
+
+/* v9.5.3 — Bundmenu: labels (fx "EK Netværk") holdes på én linje.
+   Punkter er stadig lige brede, men får kun mere plads hvis teksten kræver det. */
+#bottom-nav .nav-item { min-width: max-content; }
+#bottom-nav .nav-item span { white-space: nowrap; }

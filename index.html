@@ -20,11 +20,11 @@
   <title>LYG Erhvervsklub</title>
 
   <!-- PWA -->
-  <link rel="manifest" href="./manifest.json?v=9.5.0">
+  <link rel="manifest" href="./manifest.json?v=9.5.3">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
 
-  <link rel="stylesheet" href="./style.css?v=9.5.0">
+  <link rel="stylesheet" href="./style.css?v=9.5.3">
 </head>
 <body>
 
@@ -38,7 +38,7 @@
        style="border-radius:50%;border:3px solid #b8973a;"
        onerror="this.style.display='none'">
   <div style="color:#b8973a;font-size:1.1rem;font-weight:800;letter-spacing:.12em;">ERHVERVSKLUBBEN</div>
-  <div style="color:rgba(245,240,230,.5);font-size:.75rem;">v9.5.2</div>
+  <div style="color:rgba(245,240,230,.5);font-size:.75rem;">v9.5.3</div>
 </div>
 
 <!-- ══ INTRO OVERLAY (golf-kugle animation) ════════════════════ -->
@@ -54,7 +54,7 @@
 </div>
 
 <!-- ══ TOP-NAVIGATION (vist kun på PC via CSS) ══════════════════ -->
-<!-- v9.5.2: 5-punkts hovednenu — Forside | Kalender | EK Golf | Om EK | Kontakt -->
+<!-- v9.5.3: 5-punkts hovednenu — Forside | Kalender | EK Golf | EK Netværk | Kontakt -->
 <nav id="top-nav" class="top-nav bot-nav-hidden" role="navigation" aria-label="Topnavigation">
   <div class="top-nav-inner">
     <button class="top-nav-logo" onclick="navTil('forside')" aria-label="Forside">
@@ -72,12 +72,12 @@
         Kalender
       </button>
       <button class="tn-link" data-side="golfarr" role="listitem" onclick="navTil('golfarr')">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="6" r="3"/><path d="M12 9v12"/><path d="M9 21h6"/><path d="M12 9c-3 0-6 1.5-6 4s3 4 6 4 6-1.5 6-4"/></svg>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 20.5V3"/><path d="M9 3.5l9 3.75L9 11"/><ellipse cx="9" cy="20.5" rx="5" ry="1.5"/></svg>
         EK Golf
       </button>
       <button class="tn-link" data-side="om" role="listitem" onclick="navTil('om')">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-        Om EK
+        EK Netværk
       </button>
       <button class="tn-link" data-side="kontakt" role="listitem" onclick="navTil('kontakt')">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13.6 19.79 19.79 0 0 1 1.61 5a2 2 0 0 1 1.99-2H6.6a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L7.91 10.5a16 16 0 0 0 6 6l.94-.94a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 21.73 18z"/></svg>
@@ -103,7 +103,7 @@
   <main id="main-content" role="main" aria-label="Sideindhold"></main>
 
   <!-- ══ BUNDNAVIGATION ══════════════════════════════════════════ -->
-  <!-- v9.5.2: 5-punkts nav — Forside | Kalender | EK Golf | Om EK | Kontakt -->
+  <!-- v9.5.3: 5-punkts nav — Forside | Kalender | EK Golf | EK Netværk | Kontakt -->
   <nav id="bottom-nav" class="bot-nav" role="navigation" aria-label="Primær navigation">
 
     <!-- Forside -->
@@ -129,23 +129,22 @@
     <!-- EK Golf (sammenlægt med Om EK Golf) -->
     <button class="nav-item" data-side="golfarr" aria-label="EK Golf">
       <svg class="nav-ikon" viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="6" r="3"/>
-        <path d="M12 9v12"/>
-        <path d="M9 21h6"/>
-        <path d="M12 9c-3 0-6 1.5-6 4s3 4 6 4 6-1.5 6-4"/>
+        <path d="M9 20.5V3"/>
+        <path d="M9 3.5l9 3.75L9 11"/>
+        <ellipse cx="9" cy="20.5" rx="5" ry="1.5"/>
       </svg>
       <span>EK Golf</span>
     </button>
 
-    <!-- Om EK -->
-    <button class="nav-item" data-side="om" aria-label="Om EK">
+    <!-- EK Netværk -->
+    <button class="nav-item" data-side="om" aria-label="EK Netværk">
       <svg class="nav-ikon" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
         <circle cx="9" cy="7" r="4"/>
         <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
         <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
       </svg>
-      <span>Om EK</span>
+      <span>EK Netværk</span>
     </button>
 
     <!-- Kontakt -->
@@ -253,7 +252,7 @@
   </div>
 </div>
 
-<script src="./app.js?v=9.5.2"></script>
+<script src="./app.js?v=9.5.3"></script>
 
 <script>
 // v9.5.2: Mere-menu bruges til admin-adgang og installér-app

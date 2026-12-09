@@ -1,6 +1,12 @@
 /* ================================================================
-   LYNGBYGAARD ERHVERVSKLUB — app.js v9.5.2
+   LYNGBYGAARD ERHVERVSKLUB — app.js v9.5.3
    Al konfiguration samlet øverst. Ret her – ingen andre steder.
+
+   CHANGELOG v9.5.3:
+   · Menupunkt "Om EK" omdøbt til "EK Netværk" (top-nav + bundnav)
+   · Sideoverskrift: "Erhverv & Netværk" (Netværk i guld); undertekst uændret
+   · EK Golf: ankerlignende ikon udskiftet med golfflag (nav + GolfBox-knap)
+   · Version, cache-bust og CACHE_VERSION bumped til v9.5.3
 
    CHANGELOG v9.5.2:
    · 5-punkts hovednenu: Forside | Kalender | EK Golf | Om EK | Kontakt
@@ -852,7 +858,7 @@ function pgForside(params = {}) {
       </div>
       <div class="footer-credit-blok">
         <span>Udviklet af <a href="https://nordic-operations.dk" target="_blank" rel="noopener">Nordic Operations</a></span>
-        <span class="footer-ver">v9.5.2</span>
+        <span class="footer-ver">v9.5.3</span>
       </div>
     </div>
   </footer>
@@ -1329,7 +1335,7 @@ function pgOm(params = {}) {
 <div class="side-om">
   <div class="prem-hero">
     <div class="prem-hero-deko" aria-hidden="true"></div>
-    <h1>Om <span class="guld-tekst">Erhvervsklubben</span></h1>
+    <h1>Erhverv &amp; <span class="guld-tekst">Netværk</span></h1>
     <p>Professionelle rammer. Uformelt fællesskab.</p>
   </div>
 
@@ -1767,7 +1773,7 @@ function pgGolf(params = {}) {
     <!-- ── GolfBox-link ──────────────────────────────────────── -->
     <div style="text-align:center;padding:1.5rem 0 .5rem">
       <a href="${CONFIG.golfboxUrl}" target="_blank" rel="noopener" class="knap-sek" style="display:inline-flex;align-items:center;gap:.5rem">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="3"/><path d="M12 9v12"/><path d="M9 21h6"/><path d="M12 9c-3 0-6 1.5-6 4s3 4 6 4 6-1.5 6-4"/></svg>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 20.5V3"/><path d="M9 3.5l9 3.75L9 11"/><ellipse cx="9" cy="20.5" rx="5" ry="1.5"/></svg>
         Åbn GolfBox
       </a>
     </div>
