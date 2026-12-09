@@ -1,5 +1,5 @@
 /* ================================================================
-   Lyngbygaard Erhvervsklub — Service Worker v9.5.3
+   Lyngbygaard Erhvervsklub — Service Worker v9.5.4
 
    VERSIONSSTYRING:
    Skift CACHE_VERSION ved hver GitHub-upload.
@@ -11,17 +11,18 @@
    · Offline fallback → cached index.html
    ================================================================ */
 
-const CACHE_VERSION = 'lyg-erhverv-v9.5.3';
+const CACHE_VERSION = 'lyg-erhverv-v9.5.4';
 const BASE          = self.registration.scope;
 
 const PRECACHE_URLS = [
   BASE + 'index.html',
-  BASE + 'style.css?v=9.5.3',
-  BASE + 'app.js?v=9.5.3',
-  BASE + 'manifest.json?v=9.5.3',
+  BASE + 'style.css?v=9.5.4',
+  BASE + 'app.js?v=9.5.4',
+  BASE + 'manifest.json?v=9.5.4',
   BASE + 'icons/icon-192.png',
   BASE + 'icons/icon-512.png',
   BASE + 'images/lyg-logo-transparent.png',
+  BASE + 'images/golf-installer.jpg',
   /* Ken Burns hero — 4 autentiske billeder v8.9.9 */
   BASE + 'images/kenburns-01-golfbane.jpg',
   BASE + 'images/kenburns-02-klubhus.jpg',

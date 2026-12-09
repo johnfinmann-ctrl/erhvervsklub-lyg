@@ -1,6 +1,11 @@
 /* ================================================================
-   LYNGBYGAARD ERHVERVSKLUB — app.js v9.5.3
+   LYNGBYGAARD ERHVERVSKLUB — app.js v9.5.4
    Al konfiguration samlet øverst. Ret her – ingen andre steder.
+
+   CHANGELOG v9.5.4:
+   · Installationssektion (EK Netværk): nyt kort med svævende golf-ikon (golfjern og bold),
+     tynd champagnegylden kant, overskrift "LYG Erhvervsklub", grøn knap "Installér appen"
+   · Knappen bruger den eksisterende PWA-installationsfunktion (installApp) — ingen ny pop-up
 
    CHANGELOG v9.5.3:
    · Menupunkt "Om EK" omdøbt til "EK Netværk" (top-nav + bundnav)
@@ -858,7 +863,7 @@ function pgForside(params = {}) {
       </div>
       <div class="footer-credit-blok">
         <span>Udviklet af <a href="https://nordic-operations.dk" target="_blank" rel="noopener">Nordic Operations</a></span>
-        <span class="footer-ver">v9.5.3</span>
+        <span class="footer-ver">v9.5.4</span>
       </div>
     </div>
   </footer>
@@ -1415,10 +1420,16 @@ function pgOm(params = {}) {
       <button class="knap-p" onclick="navTil('kontakt')">Kontakt os →</button>
     </div>
 
-    <!-- Installér PWA -->
-    <div class="om-sek pwa-sek">
-      <h2 class="sek-h">Installér appen</h2>
-      ${visInstallVejledning()}
+    <!-- Installér PWA — v9.5.4: svævende golf-ikon -->
+    <div class="install-kort">
+      <div class="install-ikon-wrap">
+        <img class="install-ikon" src="./images/golf-installer.jpg" alt="Golfjern og golfbold på græs" width="170" height="170" loading="lazy">
+        <span class="install-ikon-skygge" aria-hidden="true"></span>
+      </div>
+      <h2 class="install-titel">LYG Erhvervsklub</h2>
+      <p class="install-sub">Dit erhvervsnetværk lige ved hånden.</p>
+      <button class="install-knap" type="button" onclick="installFraKort()">Installér appen</button>
+      <div id="install-guide" class="install-guide" hidden>${visInstallVejledning()}</div>
     </div>
 
     <!-- Medlemsvirksomheder -->
@@ -3329,6 +3340,14 @@ async function installApp() {
   installPromptEvt = null;
   const banner = document.getElementById('install-banner');
   if (banner) banner.style.display = 'none';
+}
+
+/* v9.5.4: Installér-knap på EK Netværk-siden — bruger den eksisterende PWA-funktion.
+   Uden browser-prompt (fx iOS/Safari) vises vejledningen direkte under knappen (ingen pop-up). */
+function installFraKort() {
+  if (installPromptEvt) { installApp(); return; }
+  const g = document.getElementById('install-guide');
+  if (g) g.hidden = !g.hidden;
 }
 
 function afvisInstall() {
