@@ -3,6 +3,12 @@
    Al konfiguration samlet øverst. Ret her – ingen andre steder.
 
    CHANGELOG v9.5.4:
+   · EK Golf — Kommende golfarrangementer: nye læsbare kort (mørkegrøn, hvid titel, guld dato,
+     helt klikbare). Alle kommende golf-/mesterskabsarrangementer vises (tidligere kun 5).
+   · Rettet "Fuldt" på alle kort: kapacitet blev læst fra et felt, der ikke findes (maxDeltagere,
+     data bruger maks). Fuldt vises nu kun ved bekræftet kapacitet og tilmeldte >= maks.
+     Tilmelding ikke åbnet → "Tilmelding åbner senere"; ukendt status → ingen markering.
+   · Rettet pladsstatus på tilmeldingssiden: backend svarer "ledig" (ikke "ledige").
    · Installationssektion (EK Netværk): nyt kort med svævende golf-ikon (golfjern og bold),
      tynd champagnegylden kant, overskrift "LYG Erhvervsklub", grøn knap "Installér appen"
    · Knappen bruger den eksisterende PWA-installationsfunktion (installApp) — ingen ny pop-up
@@ -561,40 +567,70 @@ function efterRender(side, params) {
 /* ================================================================
    EK GOLF — hent kommende golfarrangementer (v9.5.2)
    ================================================================ */
+/* v9.5.4: Er arrangementet et golfarrangement? (type/titel fra den fælles kalender) */
+function erGolfArr(a) {
+  const type  = (a.type  || '').toLowerCase();
+  const titel = (a.titel || '').toLowerCase();
+  return type.includes('golf') || type.includes('mesterskab') ||
+         titel.includes('golf') || titel.includes('mesterskab');
+}
+
+/* v9.5.4: Tilmeldingsstatus — viser KUN det, der er bekræftet.
+   Fuldt        → kun når backend bekræfter kapacitet (maks > 0) og tilmeldte >= maks
+   Åbner senere → tilmelding er ikke åbnet (aaben === false)
+   Ukendt       → ingen markering (hverken Fuldt eller ledigt) */
+function golfStatusHtml(a, live) {
+  if (a.aaben === false) return '<span class="golf-kort-status senere">Tilmelding åbner senere</span>';
+  if (live && live.ok && Number(live.maks) > 0 && Number.isFinite(Number(live.tilmeldt))) {
+    const maks = Number(live.maks), tilm = Number(live.tilmeldt);
+    if (tilm >= maks) return '<span class="golf-kort-status fuldt">Fuldt</span>';
+    return `<span class="golf-kort-status ledigt">${maks - tilm} ledig${maks - tilm !== 1 ? 'e' : ''}</span>`;
+  }
+  return '';
+}
+
 async function hentGolfArrListe() {
   const el = document.getElementById('golf-arr-liste');
   if (!el) return;
   try {
-    const alle = await hentAktiveArr();
-    const nu = Date.now();
-    // Filtrer: kun fremtidige arrangementer med type 'Golf' eller 'golf' i titlen
-    const golfArr = alle.filter(a => {
-      const dato = new Date(a.dato).getTime();
-      if (dato < nu - 86400000) return false; // Ikke fortid
-      const type = (a.type || '').toLowerCase();
-      const titel = (a.titel || '').toLowerCase();
-      return type === 'golf' || type.includes('golf') || titel.includes('golf') || titel.includes('ek-golf');
-    }).slice(0, 5); // Max 5 kommende
+    const idag = new Date().toISOString().slice(0, 10);
+    const golfArr = hentAktiveArr()
+      .filter(a => a.dato >= idag && a.status !== 'aflyst' && erGolfArr(a))
+      .sort((x, y) => (x.dato < y.dato ? -1 : x.dato > y.dato ? 1 : 0));
 
     if (!golfArr.length) {
       el.innerHTML = `<p class="ingen-arr-tekst">Ingen kommende golfarrangementer — se <button class="tekst-link" onclick="navTil('kalender')">hele kalenderen</button>.</p>`;
       return;
     }
     el.innerHTML = golfArr.map(a => {
-      const ledigePladser = (a.maxDeltagere || 0) - (a.tilmeldte || 0);
-      const fuldt = ledigePladser <= 0;
+      const d = new Date(a.dato + 'T12:00:00');
+      const dag = String(d.getDate()).padStart(2, '0');
+      const mdr = d.toLocaleDateString('da-DK', { month: 'short' }).replace('.', '').toUpperCase();
+      const under = (a.sted && a.sted !== a.titel) ? a.sted : (a.type || '');
       return `
-<div class="arr-mini-kort" onclick="navTil('kalender')">
-  <div class="arr-mini-dato">${datoKort(a.dato)}</div>
-  <div class="arr-mini-info">
-    <strong>${esc(a.titel)}</strong>
-    ${a.sted ? `<span class="arr-mini-sted">📍 ${esc(a.sted)}</span>` : ''}
-  </div>
-  <div class="arr-mini-status ${fuldt ? 'fuldt' : 'ledigt'}">
-    ${fuldt ? 'Fuldt' : `${ledigePladser} ledig${ledigePladser !== 1 ? 'e' : ''}`}
-  </div>
-</div>`;
+<button type="button" class="golf-kort" onclick="navTil('kalender',{id:'${esc(a.id)}'})" aria-label="${esc(a.titel)}, ${esc(datoKort(a.dato))}. Læs mere">
+  <span class="golf-kort-dato"><strong>${dag}</strong><span>${mdr}</span></span>
+  <span class="golf-kort-info">
+    <span class="golf-kort-titel">${esc(a.titel)}</span>
+    ${under ? `<span class="golf-kort-sub">${esc(under)}</span>` : ''}
+    <span class="golf-kort-bund">
+      <span class="golf-kort-laes">Læs mere</span>
+      <span class="golf-kort-status-wrap" data-arr="${esc(a.id)}">${golfStatusHtml(a, null)}</span>
+    </span>
+  </span>
+  <svg class="golf-kort-pil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>
+</button>`;
     }).join('');
+
+    /* Bekræftet pladsstatus fra backend — fejl/ukendt = ingen markering */
+    if (CONFIG.scriptUrl && !CONFIG.scriptUrl.startsWith('INDSÆT')) {
+      golfArr.filter(a => a.aaben !== false).forEach(a => {
+        scriptGet({ handling: 'getPladsstatus', arrId: a.id }).then(r => {
+          const wrap = el.querySelector(`.golf-kort-status-wrap[data-arr="${CSS.escape(a.id)}"]`);
+          if (wrap) wrap.innerHTML = golfStatusHtml(a, r);
+        }).catch(() => {});
+      });
+    }
   } catch(e) {
     el.innerHTML = `<p class="ingen-arr-tekst">Kalender utilgængelig — <button class="tekst-link" onclick="navTil('kalender')">prøv kalenderen</button>.</p>`;
   }
@@ -1426,10 +1462,12 @@ function pgOm(params = {}) {
         <img class="install-ikon" src="./images/golf-installer.jpg" alt="Golfjern og golfbold på græs" width="170" height="170" loading="lazy">
         <span class="install-ikon-skygge" aria-hidden="true"></span>
       </div>
+      <img class="install-logo" src="./images/lyg-logo-transparent.png" alt="Lyngbygaard Golf" width="190" height="96" loading="lazy">
       <h2 class="install-titel">LYG Erhvervsklub</h2>
+      <p class="install-tag">Stærke relationer. Nye muligheder.</p>
       <p class="install-sub">Dit erhvervsnetværk lige ved hånden.</p>
       <button class="install-knap" type="button" onclick="installFraKort()">Installér appen</button>
-      <div id="install-guide" class="install-guide" hidden>${visInstallVejledning()}</div>
+      <div id="install-guide" class="install-guide" hidden>${visInstallGuideAlle()}</div>
     </div>
 
     <!-- Medlemsvirksomheder -->
@@ -1799,7 +1837,7 @@ function pgGolfKommendeArr() {
   return `
 <div class="om-sek" style="margin-top:1.25rem">
   <h2 class="sek-h">Kommende golfarrangementer</h2>
-  <div id="golf-arr-liste" class="arr-mini-liste">
+  <div id="golf-arr-liste" class="golf-kort-liste">
     <div class="spinner" aria-label="Henter arrangementer…"></div>
   </div>
 </div>`;
@@ -3343,11 +3381,28 @@ async function installApp() {
 }
 
 /* v9.5.4: Installér-knap på EK Netværk-siden — bruger den eksisterende PWA-funktion.
-   Uden browser-prompt (fx iOS/Safari) vises vejledningen direkte under knappen (ingen pop-up). */
+   Uden browser-prompt foldes vejledningen ud under knappen (ingen pop-up). */
 function installFraKort() {
   if (installPromptEvt) { installApp(); return; }
   const g = document.getElementById('install-guide');
   if (g) g.hidden = !g.hidden;
+}
+
+/* Vejledning til iPhone, iPad, Android og PC — enhedens egen række fremhæves */
+function visInstallGuideAlle() {
+  const ua = navigator.userAgent;
+  const touchMac = /macintosh/i.test(ua) && navigator.maxTouchPoints > 1;
+  const aktiv = /iphone|ipod/i.test(ua) ? 'iphone'
+              : (/ipad/i.test(ua) || touchMac) ? 'ipad'
+              : /android/i.test(ua) ? 'android' : 'pc';
+  const rk = [
+    ['iphone',  'iPhone',  'Åbn siden i <strong>Safari</strong>. Tryk på <strong>del-knappen</strong> nederst, vælg <strong>"Føj til hjemmeskærm"</strong> og tryk <strong>"Tilføj"</strong>.'],
+    ['ipad',    'iPad',    'Åbn siden i <strong>Safari</strong>. Tryk på <strong>del-knappen</strong> øverst, vælg <strong>"Føj til hjemmeskærm"</strong> og tryk <strong>"Tilføj"</strong>.'],
+    ['android', 'Android', 'Åbn siden i <strong>Chrome</strong>. Tryk på de <strong>tre prikker</strong> og vælg <strong>"Installér app"</strong> eller <strong>"Føj til startskærm"</strong>.'],
+    ['pc',      'PC',      'Åbn siden i <strong>Chrome</strong> eller <strong>Edge</strong>. Klik på <strong>installér-ikonet</strong> yderst i adresselinjen og vælg <strong>"Installér"</strong>.']
+  ];
+  return `<ul class="install-guide-liste">${rk.map(([k, navn, tekst]) =>
+    `<li class="${k === aktiv ? 'aktiv' : ''}"><strong>${navn}</strong><span>${tekst}</span></li>`).join('')}</ul>`;
 }
 
 function afvisInstall() {
@@ -3745,9 +3800,9 @@ async function opdaterPladsstatus(arrId) {
     if (!r.ok) return;
     const el = document.getElementById('tilm-pladser-vis');
     if (!el) return;
-    const ledige = parseInt(r.ledige);
+    const ledige = parseInt(r.ledig ?? r.ledige);   /* v9.5.4: backend returnerer "ledig" */
     const maks   = parseInt(r.maks) || 0;
-    if (!maks) { el.style.display = 'none'; return; }
+    if (!maks || Number.isNaN(ledige)) { el.style.display = 'none'; return; }
     const pct = (maks - ledige) / maks;
     const cls = pct >= 1 ? 'roed' : pct >= 0.75 ? 'lav' : 'ok';
     el.className = 'pladser-badge ' + cls;

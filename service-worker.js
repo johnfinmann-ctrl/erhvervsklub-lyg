@@ -11,14 +11,14 @@
    · Offline fallback → cached index.html
    ================================================================ */
 
-const CACHE_VERSION = 'lyg-erhverv-v9.5.4';
+const CACHE_VERSION = 'lyg-erhverv-v9.5.4-2';
 const BASE          = self.registration.scope;
 
 const PRECACHE_URLS = [
   BASE + 'index.html',
-  BASE + 'style.css?v=9.5.4',
-  BASE + 'app.js?v=9.5.4',
-  BASE + 'manifest.json?v=9.5.4',
+  BASE + 'style.css?v=9.5.4-2',
+  BASE + 'app.js?v=9.5.4-2',
+  BASE + 'manifest.json?v=9.5.4-2',
   BASE + 'icons/icon-192.png',
   BASE + 'icons/icon-512.png',
   BASE + 'images/lyg-logo-transparent.png',

@@ -4016,27 +4016,57 @@ a.ugens-virk-kort:hover {
 #bottom-nav .nav-item { min-width: max-content; }
 #bottom-nav .nav-item span { white-space: nowrap; }
 
+/* v9.5.4 — Kommende golfarrangementer: læsbare kort */
+.golf-kort-liste { display: flex; flex-direction: column; gap: .6rem; margin-top: .75rem; }
+.golf-kort {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .9rem;
+  width: 100%; padding: .85rem 1rem; text-align: left; cursor: pointer; font-family: inherit;
+  background: #0a2a1b; color: #fff; border: 1px solid rgba(217,188,106,.28); border-radius: 14px;
+  box-shadow: 0 2px 8px rgba(5,25,15,.18); -webkit-tap-highlight-color: transparent;
+  transition: transform .15s, box-shadow .15s, border-color .15s;
+}
+.golf-kort:hover { border-color: rgba(217,188,106,.55); box-shadow: 0 4px 14px rgba(5,25,15,.28); }
+.golf-kort:active { transform: scale(.99); }
+.golf-kort:focus-visible { outline: 2px solid #d9bc6a; outline-offset: 2px; }
+.golf-kort-dato {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-width: 3.1rem; padding-right: .9rem; border-right: 1px solid rgba(217,188,106,.55); line-height: 1.1;
+}
+.golf-kort-dato strong { font-size: 1.7rem; font-weight: 700; color: #d9bc6a; }
+.golf-kort-dato span { margin-top: .15rem; font-size: .72rem; font-weight: 600; letter-spacing: .06em; color: #f5f0e6; }
+.golf-kort-info { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.golf-kort-titel { font-size: 1.05rem; font-weight: 700; color: #fff; line-height: 1.25; }
+.golf-kort-sub { font-size: .88rem; color: #efe9da; line-height: 1.3; }
+.golf-kort-bund { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .3rem; flex-wrap: wrap; }
+.golf-kort-laes { font-size: .82rem; font-weight: 600; color: #d9bc6a; }
+.golf-kort-pil { width: 22px; height: 22px; color: #d9bc6a; flex-shrink: 0; }
+.golf-kort-status { font-size: .74rem; font-weight: 600; padding: .15rem .55rem; border-radius: 999px; border: 1px solid rgba(217,188,106,.5); color: #f5f0e6; white-space: nowrap; }
+.golf-kort-status.fuldt { background: #f5f0e6; color: #0a2a1b; border-color: #f5f0e6; }
+.golf-kort-status.ledigt { color: #d9bc6a; }
+
 /* v9.5.4 — Installationskort: svævende golf-ikon */
 .install-kort {
   margin: 1.5rem 0 1rem; padding: 1.75rem 1.25rem 1.5rem; text-align: center;
   background: #fffdf8; border: 1px solid rgba(184,151,58,.25); border-radius: 20px;
   box-shadow: 0 6px 24px rgba(13,43,26,.08);
 }
-.install-ikon-wrap { position: relative; width: 170px; margin: 0 auto 1.6rem; }
+.install-ikon-wrap { position: relative; width: 170px; margin: 0 auto 1.4rem; }
 .install-ikon {
   display: block; width: 170px; height: 170px; object-fit: cover;
   border-radius: 28px; border: 1px solid var(--g);
   box-shadow: 0 14px 28px rgba(13,43,26,.28);
-  animation: installSvaev 6s ease-in-out infinite;
+  animation: installSvaev 8s ease-in-out infinite;
 }
 .install-ikon-skygge {
   position: absolute; left: 50%; bottom: -16px; width: 110px; height: 12px; margin-left: -55px;
   background: radial-gradient(ellipse at center, rgba(13,43,26,.30) 0%, rgba(13,43,26,0) 70%);
-  animation: installSkygge 6s ease-in-out infinite;
+  animation: installSkygge 8s ease-in-out infinite;
 }
-@keyframes installSvaev { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
-@keyframes installSkygge { 0%,100% { transform: scaleX(1); opacity: 1; } 50% { transform: scaleX(.82); opacity: .6; } }
-.install-titel { margin: 0 0 .25rem; font-size: 1.55rem; font-weight: 800; color: var(--p); }
+@keyframes installSvaev { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes installSkygge { 0%,100% { transform: scaleX(1); opacity: 1; } 50% { transform: scaleX(.92); opacity: .8; } }
+.install-logo { display: block; width: 190px; height: 96px; margin: 0 auto .25rem; object-fit: cover; object-position: center 48%; }
+.install-titel { margin: 0 0 .3rem; font-size: 1.55rem; font-weight: 800; color: var(--p); }
+.install-tag { margin: 0 0 .2rem; font-size: 1rem; font-weight: 600; color: #8a6d1f; }
 .install-sub { margin: 0 0 1.25rem; font-size: 1rem; color: #5b6b62; }
 .install-knap {
   display: block; width: 100%; padding: 1rem 1.25rem; border: 0; border-radius: 14px; cursor: pointer;
@@ -4045,6 +4075,11 @@ a.ugens-virk-kort:hover {
 }
 .install-knap:active { transform: scale(.98); opacity: .9; }
 .install-guide { margin-top: 1rem; text-align: left; }
+.install-guide-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.install-guide-liste li { display: grid; gap: .15rem; padding: .6rem .8rem; border: 1px solid rgba(13,43,26,.12); border-radius: 10px; font-size: .88rem; color: #3d4d44; }
+.install-guide-liste li strong { color: var(--p); }
+.install-guide-liste li.aktiv { border-color: var(--g); background: rgba(184,151,58,.08); }
 @media (prefers-reduced-motion: reduce) {
   .install-ikon, .install-ikon-skygge { animation: none; }
 }
+.install-knap { max-width: 420px; margin-left: auto; margin-right: auto; }
